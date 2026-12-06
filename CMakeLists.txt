@@ -19,7 +19,7 @@ if(OPTIPCX_BUILD_VST2)
         target_link_libraries(OptiPCx_VST2 PRIVATE user32 gdi32)
     endif()
     if(MSVC)
-        target_compile_options(OptiPCx_VST2 PRIVATE /W3 /fp:fast /O2)
+        target_compile_options(OptiPCx_VST2 PRIVATE /W3 /fp:fast /O2 /utf-8)
         target_link_options(OptiPCx_VST2 PRIVATE /DEBUG:NONE)
     endif()
 endif()
@@ -49,6 +49,7 @@ if(OPTIPCX_BUILD_VST3)
         Source/PluginProcessor.h Source/PluginProcessor.cpp
         Source/PluginEditor.h Source/PluginEditor.cpp)
 
+    target_compile_options(OptiPCx PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
     target_compile_definitions(OptiPCx PUBLIC
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 

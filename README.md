@@ -8,20 +8,22 @@ multibanda de rádio/streaming (AGC, compressor de 5 bandas, controle de loudnes
 
 **Status: experimental (v0.1).** O código ainda precisa de testes de compilação e de ajuste de som por ouvido.
 
-## Recursos
+## Recursos (estrutura inspirada em processadores broadcast "Trio")
 
-- Filtro DC (0,1 Hz), Input Reference e controle **Less-More**
-- Passa-altas de graves, mono de graves (80/100 Hz), sintetizador subharmônico
-- EQ paramétrico de 4 bandas
-- Sintetizador estéreo (Narrow / Wide / Auto por silêncio no canal direito) com gate
-- Intensificador dinâmico de HF
-- **CAG de 2 bandas** (até 25 dB, acoplamento, janela de modulação, gate)
-- **Compressor de 5 bandas** (joelho suave, razão paramétrica, acoplamento, modos inline e paralelo)
-- **Controle de loudness** (ponderação K, ITU-R BS.1770) com alvo em LUFS e **Limitador de Segurança BS.1770**
-- Modo **pass-through** suave com atraso igualado (só o limitador de segurança atua)
-- Limitador de picos look-ahead (2 ms), modos Standard e "MX-style"
-- 15 presets de fábrica (genéricos, por formato, EBU R128, ATSC A/85, streaming, masterização, só limitador)
-- Medidores: entrada, saída, CAG, 5 bandas, limitador, LUFS momentâneo e de curto prazo
+- **AGC de 2 bandas** (mestre/graves) com janela de zona-alvo (release lento dentro da janela), gate de silêncio, razão de 1 a 20:1, acoplamento graves/mestre
+- **Duas estruturas de processamento:** **Cinco bandas** (denso e consistente) ou **Duas bandas "purista"** (natural, sem re-equalização dinâmica dos agudos)
+- **Compressor de 5 bandas** com expansor descendente, gate, drive, release geral, joelho suave, acoplamento entre bandas (B1←B2, B2←B3, B3←B4, B4←B3, B5←B4), modo paralelo
+- **Modo Fala:** detector automático de fala/música; limiares e ataques específicos para fala, sub-harmônicos desativados na fala
+- **Bandmix:** ganho e liga/desliga por banda
+- **EQ:** shelf de graves (6/12/18 dB/oitava) + 3 bandas paramétricas, **realce dinâmico de agudos** (shelf de 4 kHz que mantém constante a razão HF/total), reforço de graves p/ voz
+- **Realçador estéreo** em 2 estilos ("222": reforça L-R nos transientes; "Delay": L-R atrasado) com gate para mono desbalanceado e limite de razão; sintetizador mono→estéreo
+- **Rotador de fase** e passa-altas de entrada
+- **Distorção:** clipper de graves (suave/médio/duro), limitador de HF
+- **PreCode (codecs de baixo bitrate):** corte de agudos, largura estéreo máxima, limitador de HF
+- **Loudness BS.1770** (alvo em LUFS) + limitador de segurança; **limitador de pico true-peak** (sobreamostragem 4x), modos Padrão e MX
+- **Bypass total** com mesma latência e **passagem** (só limitador); **tom de teste**
+- **34 predefinições** nas famílias Proteção, Country, Dance, Folk, Gold, Gregg, Jazz, Loud, Notícias/Talk, Esportes, Rock, Urbano, Streaming (PreCode), EBU R128 e ATSC A/85
+- **Interface:** ponte de medidores (entrada, AGC, realce HF, estéreo, redução de ganho, loudness, limitador, saída), LEDs de gate e fala/música, 12 abas, **osciloscópio e analisador de espectro (FFT)**, destaque em laranja do que cada predefinição alterou
 
 ## VST2 (.dll) — wrapper próprio, sem JUCE
 
@@ -29,7 +31,7 @@ O VST2 é gerado por `Source/Vst2/Vst2Plugin.cpp`, que usa o mesmo motor e a mes
 e declara a ABI VST 2.x por conta própria (`vst2_abi.h`) — **não é preciso o SDK da Steinberg**.
 Tem **interface própria** (Win32/GDI, sem dependências), no estilo de painel de processador broadcast: ponte de medidores verticais no topo (Input, AGC, HF, Stereo, Gain Reduction das 5 bandas, Loudness GR, Limiter, Bass Limiter, Loudness, Output) e 7 abas (Less-More, AGC, EQ, Stereo Enhancer, Multiband, Compressors, Limiters). O VST3 usa o mesmo layout.
 Controles: arrastar = ajustar · roda do mouse = ajuste (Shift = fino) · duplo clique / botão direito = valor padrão · clique em liga/desliga e listas = alterna.
-Os 15 presets também aparecem como *programs* do host.
+As predefinições também aparecem como *programs* do host (nomes sem acento, truncados em 24 caracteres, por limitação do VST2).
 
 Onde copiar o `.dll` (varia por programa): OBS e a maioria dos DAWs procuram em `C:\Program Files\VSTPlugins` ou `C:\Program Files\Steinberg\VSTPlugins`; Sound Forge e Radiocaster permitem adicionar a pasta nas configurações de plugins.
 

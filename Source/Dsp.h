@@ -1,5 +1,5 @@
-// OptiPCx - DSP engine (inspirado em processadores broadcast multibanda)
-// Projeto independente; nao contem codigo nem algoritmos proprietarios da Orban.
+// OptiPCx - motor de DSP (estrutura inspirada em processadores broadcast "Trio": AGC de 2 bandas ->
+// EQ -> 5 bandas (ou 2 bandas purista) -> loudness -> limitador de pico). Projeto independente.
 #pragma once
 #include <atomic>
 #include <algorithm>
@@ -16,96 +16,54 @@ inline float dbToLin (float db) { return std::pow (10.0f, db * 0.05f); }
 inline float linToDb (float x)  { return 20.0f * std::log10 (std::max (x, 1.0e-9f)); }
 inline float pwrToDb (float p)  { return 10.0f * std::log10 (std::max (p, 1.0e-12f)); }
 inline float clampf (float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-inline float coefMs (float ms, double fs)
-{
-    return ms <= 0.0f ? 0.0f : (float) std::exp (-1.0 / (0.001 * (double) ms * fs));
-}
+inline float coefMs (float ms, double fs) { return ms <= 0.0f ? 0.0f : (float) std::exp (-1.0 / (0.001 * (double) ms * fs)); }
 
 //==============================================================================
 struct Biquad
 {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
-
     void set (double B0, double B1, double B2, double A0, double A1, double A2)
-    {
-        b0 = B0 / A0; b1 = B1 / A0; b2 = B2 / A0; a1 = A1 / A0; a2 = A2 / A0;
-    }
+    { b0 = B0 / A0; b1 = B1 / A0; b2 = B2 / A0; a1 = A1 / A0; a2 = A2 / A0; }
     inline float process (float x)
     {
-        const double xd = x;
-        const double y = b0 * xd + z1;
-        z1 = b1 * xd - a1 * y + z2;
-        z2 = b2 * xd - a2 * y;
-        return (float) y;
+        const double xd = x, y = b0 * xd + z1;
+        z1 = b1 * xd - a1 * y + z2; z2 = b2 * xd - a2 * y; return (float) y;
     }
     void reset() { z1 = z2 = 0; }
-
     static double lim (double f, double fs) { return std::min (std::max (f, 10.0), 0.45 * fs); }
 
     void lowpass (double fs, double f, double q)
-    {
-        const double w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), s = std::sin (w), al = s / (2 * q);
-        set ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al);
-    }
+    { const double w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), al = std::sin (w) / (2 * q); set ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al); }
     void highpass (double fs, double f, double q)
-    {
-        const double w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), s = std::sin (w), al = s / (2 * q);
-        set ((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al);
-    }
+    { const double w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), al = std::sin (w) / (2 * q); set ((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al); }
+    void allpass (double fs, double f, double q)
+    { const double w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), al = std::sin (w) / (2 * q); set (1 - al, -2 * c, 1 + al, 1 + al, -2 * c, 1 - al); }
     void peaking (double fs, double f, double q, double gDb)
-    {
-        const double A = std::pow (10.0, gDb / 40), w = 2 * kPi * lim (f, fs) / fs;
-        const double c = std::cos (w), al = std::sin (w) / (2 * q);
-        set (1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
-    }
+    { const double A = std::pow (10.0, gDb / 40), w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), al = std::sin (w) / (2 * q);
+      set (1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A); }
     void lowShelf (double fs, double f, double q, double gDb)
-    {
-        const double A = std::pow (10.0, gDb / 40), w = 2 * kPi * lim (f, fs) / fs;
-        const double c = std::cos (w), al = std::sin (w) / (2 * q), be = 2 * std::sqrt (A) * al;
-        set (A * ((A + 1) - (A - 1) * c + be), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - be),
-             (A + 1) + (A - 1) * c + be, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - be);
-    }
+    { const double A = std::pow (10.0, gDb / 40), w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), al = std::sin (w) / (2 * q), be = 2 * std::sqrt (A) * al;
+      set (A * ((A + 1) - (A - 1) * c + be), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - be),
+           (A + 1) + (A - 1) * c + be, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - be); }
     void highShelf (double fs, double f, double q, double gDb)
-    {
-        const double A = std::pow (10.0, gDb / 40), w = 2 * kPi * lim (f, fs) / fs;
-        const double c = std::cos (w), al = std::sin (w) / (2 * q), be = 2 * std::sqrt (A) * al;
-        set (A * ((A + 1) + (A - 1) * c + be), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - be),
-             (A + 1) - (A - 1) * c + be, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - be);
-    }
-    // Ponderacao K (ITU-R BS.1770), estagio 1: shelf de alta
-    void kShelf (double fs)
-    {
-        const double f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
-        const double K = std::tan (kPi * f0 / fs), Vh = std::pow (10.0, G / 20.0), Vb = std::pow (Vh, 0.4996667741545416);
-        const double a0 = 1 + K / Q + K * K;
-        set ((Vh + Vb * K / Q + K * K), 2 * (K * K - Vh), (Vh - Vb * K / Q + K * K), a0, 2 * (K * K - 1), (1 - K / Q + K * K));
-    }
-    // estagio 2: passa-altas RLB
-    void kHp (double fs)
-    {
-        const double f0 = 38.13547087602444, Q = 0.5003270373238773;
-        const double K = std::tan (kPi * f0 / fs);
-        const double a0 = 1 + K / Q + K * K;
-        set (a0, -2 * a0, a0, a0, 2 * (K * K - 1), (1 - K / Q + K * K)); // b = [1,-2,1] nao normalizado
-        b0 = 1; b1 = -2; b2 = 1;
-    }
+    { const double A = std::pow (10.0, gDb / 40), w = 2 * kPi * lim (f, fs) / fs, c = std::cos (w), al = std::sin (w) / (2 * q), be = 2 * std::sqrt (A) * al;
+      set (A * ((A + 1) + (A - 1) * c + be), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - be),
+           (A + 1) - (A - 1) * c + be, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - be); }
+    void kShelf (double fs)   // ponderacao K (ITU-R BS.1770), estagio 1
+    { const double f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+      const double K = std::tan (kPi * f0 / fs), Vh = std::pow (10.0, G / 20.0), Vb = std::pow (Vh, 0.4996667741545416), a0 = 1 + K / Q + K * K;
+      set ((Vh + Vb * K / Q + K * K), 2 * (K * K - Vh), (Vh - Vb * K / Q + K * K), a0, 2 * (K * K - 1), (1 - K / Q + K * K)); }
+    void kHp (double fs)      // estagio 2 (RLB)
+    { const double f0 = 38.13547087602444, Q = 0.5003270373238773, K = std::tan (kPi * f0 / fs), a0 = 1 + K / Q + K * K;
+      set (a0, -2 * a0, a0, a0, 2 * (K * K - 1), (1 - K / Q + K * K)); b0 = 1; b1 = -2; b2 = 1; }
 };
 
-// Crossover Linkwitz-Riley de 4a ordem (lo+hi = all-pass, soma plana em magnitude)
-struct LR4
+struct LR4   // Linkwitz-Riley 4a ordem: lo+hi = all-pass
 {
     Biquad lp1, lp2, hp1, hp2;
     void set (double fs, double f)
-    {
-        const double q = 0.70710678118;
-        lp1.lowpass (fs, f, q); lp2.lowpass (fs, f, q);
-        hp1.highpass (fs, f, q); hp2.highpass (fs, f, q);
-    }
-    inline void process (float x, float& lo, float& hi)
-    {
-        lo = lp2.process (lp1.process (x));
-        hi = hp2.process (hp1.process (x));
-    }
+    { const double q = 0.70710678118; lp1.lowpass (fs, f, q); lp2.lowpass (fs, f, q); hp1.highpass (fs, f, q); hp2.highpass (fs, f, q); }
+    inline void process (float x, float& lo, float& hi) { lo = lp2.process (lp1.process (x)); hi = hp2.process (hp1.process (x)); }
     inline float ap (float x) { float lo, hi; process (x, lo, hi); return lo + hi; }
 };
 
@@ -114,126 +72,89 @@ struct EqBand { float f = 1000, g = 0, q = 0.7f; };
 
 struct Params
 {
-    bool  dc = true;
-    float inDb = 0, lessMore = 5;
-    bool  procOn = true; float passDb = 0;
-
-    bool  hpfOn = true; float hpfHz = 30;
-    bool  bassMono = false; int bassMonoSel = 0;   // 0 = 80 Hz, 1 = 100 Hz
-    float sub = 0;
-    bool  eqOn = true; EqBand eq[4];
-
-    int   stMode = 0; float stAmt = 0.5f;          // 0 off, 1 narrow, 2 wide, 3 auto
-    bool  hfOn = false; float hfTarget = -16, hfMax = 6;
-
-    bool  agcOn = true;
-    float agcThr = -30, agcRange = 25, agcRatio = 8, agcMakeup = 10, agcXo = 200;
-    float agcWin = 3, agcAtk = 200, agcRel = 2500, agcGate = -55, agcCpl = 10;
-
-    bool  mbOn = true, mbParallel = false; float mbPmix = 1;
+    // geral
+    bool dc = true; float inDb = 0, lessMore = 5; bool procOn = true; float passDb = 0; bool bypass = false;
+    bool tstOn = false; float tstHz = 1000, tstDb = -20;
+    // condicionamento de entrada
+    bool hpfOn = true; float hpfHz = 30; bool phaseRot = true; int structure = 0;   // 0 = 5 bandas, 1 = 2 bandas
+    // estereo / graves
+    int stMode = 0; float stAmt = 0.5f, stRatio = 0.7f, stDepth = 3.0f;
+    bool bassMono = false; int bassMonoSel = 0; float sub = 0;
+    // EQ
+    bool eqOn = true; EqBand eq[4]; int eqSlope = 1; float djBass = 0;
+    bool hfOn = false; float hfTarget = -16, hfMax = 6;
+    // AGC
+    bool agcOn = true;
+    float agcThr = -30, agcRange = 25, agcRatio = 8, agcMakeup = 10, agcXo = 200, agcWin = 3, agcWinRel = 0.5f;
+    float agcAtk = 200, agcBAtk = 300, agcRel = 2500, agcBRel = 3500, agcBThr = 0, agcGate = -55, agcCpl = 10;
+    // multibanda
+    bool mbOn = true, mbParallel = false; float mbPmix = 1;
     float mbX[4] { 150, 600, 2200, 7500 };
-    float mbThr[5] { -22, -24, -26, -28, -30 };
-    float mbRat[5] { 3, 3, 3, 3, 3 };
-    float mbAtk[5] { 20, 12, 8, 5, 3 };
-    float mbRel[5] { 250, 180, 140, 110, 90 };
-    float mbGain[5] { 0, 0, 0, 0, 0 };
-    float mbKnee = 6, mbCpl = 20;
-
-    bool  ldOn = true; float ldTarget = -23, ldRange = 15;
-    bool  bsOn = true; float bsTol = 0;
-
-    float ceilDb = -1, limRel = 80; bool limMx = true;
+    float mbThr[5] { -22, -24, -26, -28, -30 }, mbRat[5] { 3, 3, 3, 3, 3 }, mbAtk[5] { 20, 12, 8, 5, 3 }, mbRel[5] { 250, 180, 140, 110, 90 };
+    float mbGain[5] { 0, 0, 0, 0, 0 }; bool bmOn[5] { true, true, true, true, true };
+    float mbKnee = 6, mbDrive = 0, mbRelScale = 100, mbExp = -70, mbGate = -60;
+    float mbC[5] { 20, 20, 20, 20, 6 };          // B1<-B2, B2<-B3, B3<-B4, B4<-B3, B5<-B4 (dB; 20 = sem acoplamento)
+    // 2 bandas (purista)
+    float tbX = 250, tbDrive = 0, tbThrB = -24, tbThrM = -24, tbRat = 2, tbKnee = 12, tbAtkB = 100, tbAtkM = 60, tbRel = 800, tbCpl = 6, tbGate = -60;
+    // modo fala
+    int spMode = 0; float spThr = -3, spAtk = 70;
+    // distorcao / precode
+    int bClipMode = 0; float bClipDb = 6; float hfLimDb = 0;
+    float pcLp = 20000, pcWidth = 1.0f;
+    // loudness / limitador
+    bool ldOn = true; float ldTarget = -23, ldRange = 15; bool bsOn = true; float bsTol = 0;
+    float ceilDb = -1, limRel = 80; bool limMx = true, limTp = true;
 };
 
 //==============================================================================
 struct DcBlock
 {
     double x1[2] {}, y1[2] {}, R = 0.9999;
-    void prepare (double fs) { R = 1.0 - 2.0 * kPi * 0.1 / fs; } // -3 dB em 0,1 Hz
+    void prepare (double fs) { R = 1.0 - 2.0 * kPi * 0.1 / fs; }
     inline void process (float& l, float& r)
     {
         float* io[2] { &l, &r };
-        for (int c = 0; c < 2; ++c)
-        {
-            const double x = *io[c], y = x - x1[c] + R * y1[c];
-            x1[c] = x; y1[c] = y; *io[c] = (float) y;
-        }
+        for (int c = 0; c < 2; ++c) { const double x = *io[c], y = x - x1[c] + R * y1[c]; x1[c] = x; y1[c] = y; *io[c] = (float) y; }
     }
 };
 
-struct SubSynth   // sintetizador subharmonico: divide por 2 a fundamental do grave
+struct PhaseRotator   // torna a voz mais simetrica (reduz o fator de crista) sem distorcao nao linear
+{
+    Biquad a[2][2];
+    void prepare (double fs) { for (int c = 0; c < 2; ++c) { a[c][0].allpass (fs, 160, 0.6); a[c][1].allpass (fs, 420, 0.7); } }
+    inline void process (float& l, float& r) { l = a[0][1].process (a[0][0].process (l)); r = a[1][1].process (a[1][0].process (r)); }
+};
+
+struct SubSynth
 {
     Biquad lp, o1, o2; float env = 0, aC = 0, rC = 0; bool wasPos = false, state = false;
-    void prepare (double fs)
-    {
-        lp.lowpass (fs, 120, 0.7071); o1.lowpass (fs, 70, 0.7071); o2.lowpass (fs, 70, 0.7071);
-        aC = coefMs (5, fs); rC = coefMs (60, fs);
-    }
+    void prepare (double fs) { lp.lowpass (fs, 120, 0.7071); o1.lowpass (fs, 70, 0.7071); o2.lowpass (fs, 70, 0.7071); aC = coefMs (5, fs); rC = coefMs (60, fs); }
     inline float process (float mono)
     {
         const float b = lp.process (mono), a = std::fabs (b);
         env = a > env ? a + (env - a) * aC : a + (env - a) * rC;
         const float h = 0.002f;
-        if (b > h && ! wasPos) { wasPos = true; state = ! state; }
-        else if (b < -h) wasPos = false;
+        if (b > h && ! wasPos) { wasPos = true; state = ! state; } else if (b < -h) wasPos = false;
         return o2.process (o1.process ((state ? 1.0f : -1.0f) * env));
     }
 };
 
-struct EqBank
+struct EqBank   // shelf de graves (6/12/18 dB/oitava) + 3 bandas parametricas em sino
 {
     Biquad f[2][4];
     void setup (double fs, const Params& p)
     {
+        const double qs[3] { 0.40, 0.707, 1.0 };
         for (int c = 0; c < 2; ++c)
         {
-            f[c][0].lowShelf  (fs, p.eq[0].f, p.eq[0].q, p.eq[0].g);
-            f[c][1].peaking   (fs, p.eq[1].f, p.eq[1].q, p.eq[1].g);
-            f[c][2].peaking   (fs, p.eq[2].f, p.eq[2].q, p.eq[2].g);
-            f[c][3].highShelf (fs, p.eq[3].f, p.eq[3].q, p.eq[3].g);
+            f[c][0].lowShelf (fs, p.eq[0].f, qs[std::max (0, std::min (2, p.eqSlope))], p.eq[0].g);
+            for (int b = 1; b < 4; ++b) f[c][b].peaking (fs, p.eq[b].f, p.eq[b].q, p.eq[b].g);
         }
     }
-    inline void process (float& l, float& r)
-    {
-        for (int b = 0; b < 4; ++b) { l = f[0][b].process (l); r = f[1][b].process (r); }
-    }
+    inline void process (float& l, float& r) { for (int b = 0; b < 4; ++b) { l = f[0][b].process (l); r = f[1][b].process (r); } }
 };
 
-struct AP1 { float a = 0, x1 = 0, y1 = 0;
-    inline float process (float x) { const float y = -a * x + x1 + a * y1; x1 = x; y1 = y; return y; } };
-
-struct StereoSynth   // sintese de estereo (estilo "wide/narrow") com gating anti-exagero em mono desbalanceado
-{
-    AP1 A[3], B[3]; float pM = 0, pS = 0, pR = 0, gate = 0, cP = 0; int silent = 0, silentLimit = 12000; bool rSil = false;
-    void prepare (double fs)
-    {
-        const float ca[3] { 0.25f, 0.70f, 0.93f }, cb[3] { -0.15f, 0.50f, 0.86f };
-        for (int i = 0; i < 3; ++i) { A[i].a = ca[i]; B[i].a = cb[i]; }
-        cP = coefMs (50, fs); silentLimit = (int) (0.3 * fs);
-    }
-    inline void process (float& l, float& r, int mode, float amt)
-    {
-        pR = cP * pR + (1 - cP) * r * r;
-        if (pR < 1.0e-9f) { if (++silent > silentLimit) rSil = true; } else if (pR > 1.0e-7f) { silent = 0; rSil = false; }
-
-        bool wide = (mode == 2);
-        if (mode == 3) { if (rSil) { r = l; wide = true; } else wide = false; }
-
-        const float M = 0.5f * (l + r); float S = 0.5f * (l - r);
-        float a = M, b = M;
-        for (int i = 0; i < 3; ++i) { a = A[i].process (a); b = B[i].process (b); }
-        if (mode == 0) return;
-
-        pM = cP * pM + (1 - cP) * M * M; pS = cP * pS + (1 - cP) * S * S;
-        const float ratioDb = pwrToDb (pS) - pwrToDb (pM);
-        const float gT = clampf ((-10.0f - ratioDb) / 10.0f, 0.0f, 1.0f);  // so sintetiza se o material for (quase) mono
-        gate += (gT - gate) * 0.001f;
-        S += amt * (wide ? 0.9f : 0.4f) * gate * (a - b);
-        l = M + S; r = M - S;
-    }
-};
-
-struct HfEnhancer   // reequaliza dinamicamente a razao energia-HF / energia-banda-larga
+struct HfEnhancer   // shelf de 6 dB/oit em 4 kHz que mantem constante a razao energia-HF / banda larga
 {
     Biquad hp, sh[2]; double pHf = 0, pBb = 0; float boost = 0, lastBoost = -99, c = 0, sl = 0; int cnt = 0; double fs = 48000;
     void prepare (double sr) { fs = sr; hp.highpass (fs, 4000, 0.7071); c = coefMs (300, fs); sl = 1.0f / (float) (0.5 * fs);
@@ -244,130 +165,275 @@ struct HfEnhancer   // reequaliza dinamicamente a razao energia-HF / energia-ban
         pHf = c * pHf + (1 - c) * h * h; pBb = c * pBb + (1 - c) * m * m;
         float want = boost;
         if (! on) want = 0;
-        else if (pwrToDb ((float) pBb) > -60.0f)
-            want = clampf (target - (pwrToDb ((float) pHf) - pwrToDb ((float) pBb)), 0.0f, maxDb);
+        else if (pwrToDb ((float) pBb) > -60.0f) want = clampf (target - (pwrToDb ((float) pHf) - pwrToDb ((float) pBb)), 0.0f, maxDb);
         boost += (want - boost) * sl;
-        if (++cnt >= 16)
-        {
-            cnt = 0;
-            if (std::fabs (boost - lastBoost) > 0.02f)
-            { sh[0].highShelf (fs, 4000, 0.7, boost); sh[1].highShelf (fs, 4000, 0.7, boost); lastBoost = boost; }
-        }
+        if (++cnt >= 16) { cnt = 0;
+            if (std::fabs (boost - lastBoost) > 0.02f) { sh[0].highShelf (fs, 4000, 0.7, boost); sh[1].highShelf (fs, 4000, 0.7, boost); lastBoost = boost; } }
         l = sh[0].process (l); r = sh[1].process (r);
     }
 };
 
 //==============================================================================
-struct Agc   // CAG de 2 bandas com acoplamento e janela de modulacao
+struct AP1 { float a = 0, x1 = 0, y1 = 0; inline float process (float x) { const float y = -a * x + x1 + a * y1; x1 = x; y1 = y; return y; } };
+
+struct StereoEnhancer   // estilos: 1 = "222" (realca L-R nos transientes), 2 = "Delay" (L-R atrasado/decorrelacionado), 3 = sintetizador mono->estereo
 {
-    LR4 xo[2]; float pw[2] { 1e-6f, 1e-6f }, gr[2] { 10, 10 }, pwC = 0, atkC = 0, relC = 0, depth = 1; float meter = 10;
+    AP1 A[3], B[3]; std::vector<float> dly; int dp = 0, dN = 1;
+    float pM = 0, pS = 0, pR = 0, gate = 0, cP = 0, fast = 0, slow = 0, fC = 0, sC = 0; int silent = 0, silentLimit = 12000; bool rSil = false; double fs = 48000;
+    void prepare (double sr)
+    {
+        fs = sr; const float ca[3] { 0.25f, 0.70f, 0.93f }, cb[3] { -0.15f, 0.50f, 0.86f };
+        for (int i = 0; i < 3; ++i) { A[i].a = ca[i]; B[i].a = cb[i]; }
+        cP = coefMs (50, fs); silentLimit = (int) (0.3 * fs); fC = coefMs (3, fs); sC = coefMs (120, fs);
+        dly.assign ((size_t) (0.02 * fs) + 8, 0.0f); dp = 0;
+    }
+    inline void process (float& l, float& r, int mode, float amt, float ratio, float depthMs)
+    {
+        pR = cP * pR + (1 - cP) * r * r;
+        if (pR < 1.0e-9f) { if (++silent > silentLimit) rSil = true; } else if (pR > 1.0e-7f) { silent = 0; rSil = false; }
+        const float M = 0.5f * (l + r); float S = 0.5f * (l - r);
+
+        // sempre atualiza os estados
+        float a = M, b = M; for (int i = 0; i < 3; ++i) { a = A[i].process (a); b = B[i].process (b); }
+        const int n = (int) dly.size(); dly[(size_t) dp] = S;
+        const int d = std::max (1, std::min (n - 2, (int) (depthMs * 0.001 * fs)));
+        const float Sd = dly[(size_t) ((dp - d + n) % n)]; dp = (dp + 1) % n;
+        pM = cP * pM + (1 - cP) * M * M; pS = cP * pS + (1 - cP) * S * S;
+        fast = fC * fast + (1 - fC) * std::fabs (M); slow = sC * slow + (1 - sC) * std::fabs (M);
+        if (mode == 0) return;
+
+        const float ratioDb = pwrToDb (pS) - pwrToDb (pM);
+        float gT = clampf ((ratioDb + 24.0f) / 8.0f, 0.0f, 1.0f);     // quase-mono desbalanceado -> sem realce
+        if (mode == 3) gT = clampf ((-10.0f - ratioDb) / 10.0f, 0.0f, 1.0f);   // sintetizador: so atua em mono
+        gate += (gT - gate) * 0.001f;
+
+        if (mode == 1)   // "222": mais L-R quando ha transiente em L+R, limitado a razao S/M
+        {
+            const float tr = clampf ((fast - slow) / (slow + 1.0e-4f), 0.0f, 1.0f);
+            float g = 1.0f + amt * 2.0f * tr * gate;
+            const float sE = std::sqrt (pS) + 1.0e-6f, mE = std::sqrt (pM) + 1.0e-6f;
+            const float cap = std::max (1.0f, ratio * mE / sE);              // nao reduz o que ja excede o limite
+            S *= std::min (g, cap);
+        }
+        else if (mode == 2) S += amt * 0.8f * gate * Sd;
+        else if (mode == 3)
+        {
+            bool wide = rSil;
+            if (rSil) { r = l; }
+            S = 0.5f * (l - r);
+            S += amt * (wide ? 0.9f : 0.5f) * gate * (a - b);
+        }
+        l = M + S; r = M - S;
+    }
+};
+
+struct WidthLimit    // PreCode: limita a razao S/M para reduzir artefatos de estereo em codecs de baixo bitrate
+{
+    float pM = 0, pS = 0, c = 0, sc = 1; void prepare (double fs) { c = coefMs (30, fs); }
+    inline void process (float& l, float& r, float w)
+    {
+        if (w >= 0.999f) { sc += (1 - sc) * 0.01f; return; }
+        const float M = 0.5f * (l + r), S = 0.5f * (l - r);
+        pM = c * pM + (1 - c) * M * M; pS = c * pS + (1 - c) * S * S;
+        const float mE = std::sqrt (pM) + 1.0e-6f, sE = std::sqrt (pS) + 1.0e-6f;
+        const float target = sE > w * mE ? (w * mE / sE) : 1.0f;
+        sc += (target - sc) * 0.02f;
+        l = M + S * sc; r = M - S * sc;
+    }
+};
+
+struct SpeechDetector   // detector fala/musica: centrado + pausas silabicas + fluxo de energia
+{
+    int frameN = 960, cnt = 0, hp = 0, filled = 0, up = 0, down = 0; double aM = 0, aS = 0;
+    static constexpr int H = 75; float hM[H] {}, hS[H] {}; bool speech = false;
+    void prepare (double fs) { frameN = (int) (0.02 * fs); cnt = 0; aM = aS = 0; hp = filled = up = down = 0; speech = false; }
+    inline void push (float m, float s)
+    {
+        aM += (double) m * m; aS += (double) s * s;
+        if (++cnt < frameN) return;
+        hM[hp] = (float) (aM / cnt); hS[hp] = (float) (aS / cnt); aM = aS = 0; cnt = 0;
+        hp = (hp + 1) % H; filled = std::min (filled + 1, H);
+        if (filled < 50) return;
+        float mx = -200, flux = 0, prev = 0; double sumM = 0, sumS = 0;
+        for (int i = 0; i < filled; ++i) { const float db = pwrToDb (hM[i]); mx = std::max (mx, db); sumM += hM[i]; sumS += hS[i]; }
+        int dips = 0, n = 0;
+        for (int i = 0; i < filled; ++i) { const float db = pwrToDb (hM[(hp + i) % H]); if (i) flux += std::fabs (db - prev); prev = db; if (db < mx - 15.0f) ++dips; ++n; }
+        flux /= (float) std::max (1, n - 1);
+        const bool centered = pwrToDb ((float) (sumS / (sumM + 1e-12))) < -14.0f;
+        const bool cond = mx > -55.0f && centered && flux > 1.8f && (float) dips / (float) n > 0.10f;
+        if (cond) { ++up; down = 0; } else { ++down; up = 0; }
+        if (up > 20) speech = true; else if (down > 100) speech = false;
+    }
+};
+
+//==============================================================================
+inline float compGainDb (float lvDb, float thr, float ratio, float knee)   // <= 0
+{
+    const float over = lvDb - thr, slope = 1.0f / std::max (1.0f, ratio) - 1.0f, k = std::max (knee, 0.01f);
+    if (2 * over < -k) return 0.0f;
+    if (2 * std::fabs (over) <= k) { const float t = over + k * 0.5f; return slope * t * t / (2 * k); }
+    return slope * over;
+}
+
+struct Agc   // AGC de 2 bandas (mestre/graves), janela de zona-alvo com release lento, gate de silencio, acoplamento
+{
+    LR4 xo[2]; float pw[2] { 1e-6f, 1e-6f }, gr[2] { 10, 10 }, pwC = 0, atk[2] {}, rel[2] {}, depth = 1, winStep = 0, meter = 10; bool gated = false;
     void update (const Params& p, double fs, float d)
     {
-        xo[0].set (fs, p.agcXo); xo[1].set (fs, p.agcXo);
-        pwC = coefMs (80, fs); atkC = coefMs (p.agcAtk, fs); relC = coefMs (p.agcRel, fs); depth = d;
+        xo[0].set (fs, p.agcXo); xo[1].set (fs, p.agcXo); pwC = coefMs (80, fs); depth = d;
+        atk[0] = coefMs (p.agcBAtk, fs); atk[1] = coefMs (p.agcAtk, fs); rel[0] = coefMs (p.agcBRel, fs); rel[1] = coefMs (p.agcRel, fs);
+        winStep = p.agcWinRel / (float) fs;
     }
     inline void process (float& l, float& r, const Params& p)
     {
-        float lo[2], hi[2];
-        xo[0].process (l, lo[0], hi[0]); xo[1].process (r, lo[1], hi[1]);
+        float lo[2], hi[2]; xo[0].process (l, lo[0], hi[0]); xo[1].process (r, lo[1], hi[1]);
+        gated = false;
         for (int b = 0; b < 2; ++b)
         {
             const float x0 = b == 0 ? lo[0] : hi[0], x1 = b == 0 ? lo[1] : hi[1];
             pw[b] = pwC * pw[b] + (1 - pwC) * 0.5f * (x0 * x0 + x1 * x1);
-            const float lvl = pwrToDb (pw[b]);
+            const float lvl = pwrToDb (pw[b]), thr = p.agcThr + (b == 0 ? p.agcBThr : 0.0f);
             const float ratio = 1.0f + (p.agcRatio - 1.0f) * depth;
-            float want = clampf ((lvl - p.agcThr) * (1.0f - 1.0f / ratio), 0.0f, p.agcRange);
-            if (lvl < p.agcGate) want = gr[b];                         // gate: congela o ganho
-            const float d = want - gr[b], half = 0.5f * p.agcWin;      // janela de modulacao
-            const float tgt = d > half ? want - half : (d < -half ? want + half : gr[b]);
-            const float c = tgt > gr[b] ? atkC : relC;
-            gr[b] = tgt + (gr[b] - tgt) * c;
+            float want = clampf ((lvl - thr) * (1.0f - 1.0f / ratio), 0.0f, p.agcRange);
+            if (lvl < p.agcGate) { want = gr[b]; if (b == 1) gated = true; }
+            if (b == 1)   // mestre: janela
+            {
+                const float d = want - gr[b], half = 0.5f * p.agcWin;
+                if (std::fabs (d) <= half) gr[b] += clampf (d, -winStep, winStep);          // dentro da janela: deriva lentamente
+                else { const float tgt = d > half ? want - half : want + half; const float c = tgt > gr[b] ? atk[b] : rel[b]; gr[b] = tgt + (gr[b] - tgt) * c; }
+            }
+            else { const float c = want > gr[b] ? atk[b] : rel[b]; gr[b] = want + (gr[b] - want) * c; }
         }
         float e0 = gr[0], e1 = gr[1];
-        const float diff = gr[0] - gr[1], ex = std::fabs (diff) - p.agcCpl;   // acoplamento de bandas
+        const float diff = gr[0] - gr[1], ex = std::fabs (diff) - p.agcCpl;
         if (ex > 0) { const float s = diff > 0 ? 1.f : -1.f; e0 -= s * ex * 0.5f; e1 += s * ex * 0.5f; }
         meter = 0.5f * (e0 + e1);
         const float g0 = dbToLin (-e0 + p.agcMakeup), g1 = dbToLin (-e1 + p.agcMakeup);
-        l = lo[0] * g0 + hi[0] * g1;
-        r = lo[1] * g0 + hi[1] * g1;
+        l = lo[0] * g0 + hi[0] * g1; r = lo[1] * g0 + hi[1] * g1;
     }
 };
 
-struct MultiBand   // compressor de 5 bandas (crossovers LR4 + compensacao all-pass)
+inline float shapedClip (float x, float t, float knee)   // 0 = duro ... 1 = suave
+{
+    const float a = std::fabs (x), k = std::max (0.001f, t * knee), lo = t - k, hi = t + k;
+    if (a <= lo) return x;
+    if (a >= hi) return x < 0 ? -t : t;
+    const float u = (a - lo) / (hi - lo), y = lo + (t - lo) * std::sin (u * 1.5707963f);
+    return x < 0 ? -y : y;
+}
+
+struct MultiBand   // compressor de 5 bandas: expansor descendente, gate, acoplamentos B1<-B2..., bandmix, clipper de graves, limitador de HF
 {
     LR4 split[2][4], comp[2][6];
-    float env[5] {}, atk[5] {}, rel[5] {}, depth = 1; float grMeter[5] {};
-    void update (const Params& p, double fs, float d)
+    float env[5] {}, atkN[5] {}, atkS[5] {}, rel[5] {}, depth = 1, smC = 0.01f, relC = 0.0005f;
+    float grMeter[5] {}, held[5] {}, gs[5] { 1, 1, 1, 1, 1 }, hfEnv = 0, hfRel = 0; bool gated = false; double fs = 48000;
+    void update (const Params& p, double sr, float d)
     {
-        depth = d;
+        fs = sr; depth = d;
         const int cf[6] { 1, 2, 3, 2, 3, 3 };
         for (int c = 0; c < 2; ++c)
-        {
-            for (int k = 0; k < 4; ++k) split[c][k].set (fs, p.mbX[k]);
-            for (int k = 0; k < 6; ++k) comp[c][k].set (fs, p.mbX[cf[k]]);
-        }
-        for (int k = 0; k < 5; ++k) { atk[k] = coefMs (p.mbAtk[k], fs); rel[k] = coefMs (p.mbRel[k], fs); }
+        { for (int k = 0; k < 4; ++k) split[c][k].set (fs, p.mbX[k]); for (int k = 0; k < 6; ++k) comp[c][k].set (fs, p.mbX[cf[k]]); }
+        for (int k = 0; k < 5; ++k)
+        { atkN[k] = coefMs (p.mbAtk[k], fs); atkS[k] = coefMs (p.mbAtk[k] * p.spAtk / 100.0f, fs); rel[k] = coefMs (p.mbRel[k] * p.mbRelScale / 100.0f, fs); }
+        smC = 1.0f - coefMs (2.0f, fs); hfRel = coefMs (40, fs);
     }
-    inline void process (float& l, float& r, const Params& p)
+    inline void process (float& l, float& r, const Params& p, bool speech, float ceilLin)
     {
         const float dryL = l, dryR = r;
         float b[2][5], in[2] { l, r };
-        for (int c = 0; c < 2; ++c)
-        {
-            float rest = in[c], lo, hi;
-            for (int k = 0; k < 4; ++k) { split[c][k].process (rest, lo, hi); b[c][k] = lo; rest = hi; }
-            b[c][4] = rest;
-        }
-        float gr[5];
-        const float knee = std::max (p.mbKnee, 0.01f);
+        for (int c = 0; c < 2; ++c) { float rest = in[c], lo, hi; for (int k = 0; k < 4; ++k) { split[c][k].process (rest, lo, hi); b[c][k] = lo; rest = hi; } b[c][4] = rest; }
+
+        const float thrOff = (speech ? p.spThr : 0.0f) - p.mbDrive;
+        double es = 0;
         for (int k = 0; k < 5; ++k)
         {
-            const float lv = std::max (std::fabs (b[0][k]), std::fabs (b[1][k]));
-            env[k] = lv > env[k] ? lv + (env[k] - lv) * atk[k] : lv + (env[k] - lv) * rel[k];
-            const float over = linToDb (env[k]) - p.mbThr[k];
-            const float slope = 1.0f / (1.0f + (p.mbRat[k] - 1.0f) * depth) - 1.0f;
-            float g;
-            if (2 * over < -knee) g = 0;
-            else if (2 * std::fabs (over) <= knee) { const float t = over + knee * 0.5f; g = slope * t * t / (2 * knee); }
-            else g = slope * over;
-            gr[k] = g;
+            const float lv = std::max (std::fabs (b[0][k]), std::fabs (b[1][k])), a = speech ? atkS[k] : atkN[k];
+            env[k] = lv > env[k] ? lv + (env[k] - lv) * a : lv + (env[k] - lv) * rel[k];
+            es += (double) env[k] * env[k];
         }
-        if (p.mbCpl < 20.0f)    // acoplamento: nenhuma banda fica mais de "cpl" dB menos comprimida que a vizinha
+        gated = linToDb ((float) std::sqrt (es)) < p.mbGate;
+
+        float gr[5];
+        for (int k = 0; k < 5; ++k)
         {
-            for (int k = 1; k < 5; ++k) gr[k] = std::min (gr[k], gr[k - 1] + p.mbCpl);
-            for (int k = 3; k >= 0; --k) gr[k] = std::min (gr[k], gr[k + 1] + p.mbCpl);
+            if (! gated)
+            {
+                const float lvDb = linToDb (env[k]);
+                const float ratio = 1.0f + (p.mbRat[k] - 1.0f) * depth;
+                float g = compGainDb (lvDb, p.mbThr[k] + thrOff, ratio, p.mbKnee);
+                if (p.mbExp > -69.0f && lvDb < p.mbExp) g += std::max (-12.0f, 0.5f * (lvDb - p.mbExp));   // expansor descendente
+                held[k] = g;
+            }
+            gr[k] = held[k];
         }
+        if (gated) gr[0] = std::min (0.0f, gr[1] + p.djBass);   // graves da voz: banda 1 segue a vizinha (+ reforco DJ opcional)
+        const int fol[5] { 0, 1, 2, 3, 4 }, led[5] { 1, 2, 3, 2, 3 };
+        for (int pass = 0; pass < 2; ++pass)
+            for (int j = 0; j < 5; ++j) if (p.mbC[j] < 20.0f) gr[fol[j]] = std::min (gr[fol[j]], gr[led[j]] + p.mbC[j]);
+
         float g[5];
-        for (int k = 0; k < 5; ++k) { g[k] = dbToLin (gr[k] + p.mbGain[k]); grMeter[k] += (-gr[k] - grMeter[k]) * 0.0005f; }
+        for (int k = 0; k < 5; ++k)
+        {
+            const float tgt = p.bmOn[k] ? dbToLin (gr[k] + p.mbGain[k]) : 0.0f;
+            gs[k] += (tgt - gs[k]) * smC;
+            g[k] = gs[k]; grMeter[k] += (-gr[k] - grMeter[k]) * 0.0005f;
+        }
+        const float bcT = ceilLin * dbToLin (-p.bClipDb);
+        const float bcKnee = p.bClipMode == 1 ? 0.8f : (p.bClipMode == 2 ? 0.45f : 0.12f);
+        const float hfT = p.hfLimDb < -0.05f ? dbToLin (p.hfLimDb) : 0.0f;
         float out[2];
         for (int c = 0; c < 2; ++c)
         {
-            float y0 = b[c][0] * g[0], y1 = b[c][1] * g[1], y2 = b[c][2] * g[2];
+            float y0 = b[c][0] * g[0], y1 = b[c][1] * g[1], y2 = b[c][2] * g[2], y3 = b[c][3] * g[3], y4 = b[c][4] * g[4];
+            if (p.bClipMode > 0) y0 = shapedClip (y0, bcT, bcKnee);                          // clipper de graves embutido
+            if (hfT > 0.0f)                                                                    // limitador de HF (banda 5)
+            { const float a = std::fabs (y4); hfEnv = a > hfEnv ? a : a + (hfEnv - a) * hfRel; if (hfEnv > hfT) y4 *= hfT / hfEnv; }
             y0 = comp[c][2].ap (comp[c][1].ap (comp[c][0].ap (y0)));
             y1 = comp[c][4].ap (comp[c][3].ap (y1));
             y2 = comp[c][5].ap (y2);
-            out[c] = y0 + y1 + y2 + b[c][3] * g[3] + b[c][4] * g[4];
+            out[c] = y0 + y1 + y2 + y3 + y4;
         }
-        if (p.mbParallel) { l = out[0] + p.mbPmix * dryL; r = out[1] + p.mbPmix * dryR; }
-        else { l = out[0]; r = out[1]; }
+        if (p.mbParallel) { l = out[0] + p.mbPmix * dryL; r = out[1] + p.mbPmix * dryR; } else { l = out[0]; r = out[1]; }
     }
 };
 
-struct LoudMeter   // BS.1770 (K-weighting): momentaneo 400 ms e curto prazo 3 s
+struct TwoBand   // estrutura "purista" de 2 bandas (graves/mestre): sem re-equalizacao dinamica dos agudos
+{
+    LR4 xo[2]; float env[2] {}, atk[2] {}, rel = 0, held[2] {}, gs[2] { 1, 1 }, smC = 0.01f; float grMeter[2] {}; bool gated = false;
+    void update (const Params& p, double fs, float depthLM)
+    {
+        (void) depthLM; xo[0].set (fs, p.tbX); xo[1].set (fs, p.tbX);
+        atk[0] = coefMs (p.tbAtkB, fs); atk[1] = coefMs (p.tbAtkM, fs); rel = coefMs (p.tbRel, fs); smC = 1.0f - coefMs (2.0f, fs);
+    }
+    inline void process (float& l, float& r, const Params& p, float depth)
+    {
+        float lo[2], hi[2]; xo[0].process (l, lo[0], hi[0]); xo[1].process (r, lo[1], hi[1]);
+        const float lv[2] { std::max (std::fabs (lo[0]), std::fabs (lo[1])), std::max (std::fabs (hi[0]), std::fabs (hi[1])) };
+        for (int k = 0; k < 2; ++k) env[k] = lv[k] > env[k] ? lv[k] + (env[k] - lv[k]) * atk[k] : lv[k] + (env[k] - lv[k]) * rel;
+        gated = linToDb (std::sqrt (env[0] * env[0] + env[1] * env[1])) < p.tbGate;
+        float gr[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            if (! gated) held[k] = compGainDb (linToDb (env[k]), (k == 0 ? p.tbThrB : p.tbThrM) - p.tbDrive, 1.0f + (p.tbRat - 1.0f) * depth, p.tbKnee);
+            gr[k] = held[k];
+        }
+        gr[0] = std::min (gr[0], gr[1] + p.tbCpl);       // acoplamento graves <- mestre
+        for (int k = 0; k < 2; ++k) { gs[k] += (dbToLin (gr[k]) - gs[k]) * smC; grMeter[k] += (-gr[k] - grMeter[k]) * 0.0005f; }
+        l = lo[0] * gs[0] + hi[0] * gs[1]; r = lo[1] * gs[0] + hi[1] * gs[1];
+    }
+};
+
+struct LoudMeter   // BS.1770: momentaneo (400 ms) e curto prazo (3 s)
 {
     Biquad sh[2], hp[2]; std::vector<float> ring; int n3 = 1, n4 = 1, pos = 0; double sumS = 0, sumM = 0;
     void prepare (double fs)
-    {
-        for (int c = 0; c < 2; ++c) { sh[c].kShelf (fs); hp[c].kHp (fs); sh[c].reset(); hp[c].reset(); }
-        n3 = (int) (3.0 * fs); n4 = (int) (0.4 * fs); ring.assign ((size_t) n3, 0.0f); pos = 0; sumS = sumM = 0;
-    }
+    { for (int c = 0; c < 2; ++c) { sh[c].kShelf (fs); hp[c].kHp (fs); sh[c].reset(); hp[c].reset(); }
+      n3 = (int) (3.0 * fs); n4 = (int) (0.4 * fs); ring.assign ((size_t) n3, 0.0f); pos = 0; sumS = sumM = 0; }
     inline void push (float l, float r)
     {
-        const float a = hp[0].process (sh[0].process (l)), b = hp[1].process (sh[1].process (r));
-        const float v = a * a + b * b;
+        const float a = hp[0].process (sh[0].process (l)), b = hp[1].process (sh[1].process (r)), v = a * a + b * b;
         int q = pos - n4; if (q < 0) q += n3;
-        sumS += v - ring[(size_t) pos]; sumM += v - ring[(size_t) q];
-        ring[(size_t) pos] = v; if (++pos >= n3) pos = 0;
+        sumS += v - ring[(size_t) pos]; sumM += v - ring[(size_t) q]; ring[(size_t) pos] = v; if (++pos >= n3) pos = 0;
     }
     float momentary() const { return -0.691f + pwrToDb ((float) (std::max (sumM, 0.0) / n4)); }
     float shortTerm() const { return -0.691f + pwrToDb ((float) (std::max (sumS, 0.0) / n3)); }
@@ -381,43 +447,89 @@ inline float softClip (float x, float c)
     return x < 0 ? -y : y;
 }
 
-struct Limiter   // limitador look-ahead (2 ms); modo "MX-style": release do grave mais lento que o do agudo
+struct Limiter   // limitador look-ahead (2 ms) com deteccao de true-peak (sobreamostragem 4x por sinc janelada de 12 pontos)
 {
-    int N = 96, D = 95, dp = 0, rp = 0, mp = 0; std::vector<float> dly[2], rh, mh; double msum = 0;
-    float env = 1, envLo = 1, grLoDb = 0; LR4 xo[2];
+    static constexpr int TAPS = 12, LAG = 5;      // LAG: atraso (amostras) entre a amostra analisada e a mais recente
+    int N = 96, D = 100, dp = 0, rp = 0, mp = 0; std::vector<float> dly[2], rh, mh; double msum = 0;
+    float env = 1, envLo = 1, grLoDb = 0, hist[2][TAPS] {}, tp[3][TAPS] {}; LR4 xo[2];
     void prepare (double fs)
     {
-        N = std::max (2, (int) std::lround (fs * 0.002)); D = N - 1;
-        dly[0].assign ((size_t) D, 0.f); dly[1].assign ((size_t) D, 0.f);
-        rh.assign ((size_t) N, 1.f); mh.assign ((size_t) N, 1.f); msum = N; dp = rp = mp = 0; env = envLo = 1;
-        xo[0].set (fs, 250); xo[1].set (fs, 250);
+        N = std::max (2, (int) std::lround (fs * 0.002)); D = N - 1 + LAG;
+        dly[0].assign ((size_t) D, 0.f); dly[1].assign ((size_t) D, 0.f); rh.assign ((size_t) N, 1.f); mh.assign ((size_t) N, 1.f);
+        msum = N; dp = rp = mp = 0; env = envLo = 1; std::memset (hist, 0, sizeof hist); xo[0].set (fs, 250); xo[1].set (fs, 250);
+        for (int ph = 0; ph < 3; ++ph)
+        {
+            const double t = 0.25 * (ph + 1); double sum = 0;
+            for (int j = 0; j < TAPS; ++j)
+            {
+                const double dd = 5.0 + t - j, s = std::fabs (dd) < 1e-9 ? 1.0 : std::sin (kPi * dd) / (kPi * dd), u = dd / 6.0, w = std::fabs (u) < 1.0 ? 0.5 + 0.5 * std::cos (kPi * u) : 0.0;
+                tp[ph][j] = (float) (s * w); sum += tp[ph][j];
+            }
+            for (int j = 0; j < TAPS; ++j) tp[ph][j] = (float) (tp[ph][j] / sum);
+        }
     }
-    inline void process (float& l, float& r, float ceil, float relMs, bool mx, double fs, float& grDb)
+    inline float peakOf (int c, float x, bool useTp)
     {
-        const float pk = std::max (std::fabs (l), std::fabs (r));
-        rh[(size_t) rp] = pk > ceil ? ceil / pk : 1.0f; if (++rp >= N) rp = 0;
+        float* h = hist[c]; std::memmove (h, h + 1, sizeof (float) * (TAPS - 1)); h[TAPS - 1] = x;
+        float pk = std::fabs (h[6]);                      // amostra analisada (LAG amostras atras da mais recente)
+        if (useTp)
+            for (int ph = 0; ph < 3; ++ph) { float v = 0; for (int j = 0; j < TAPS; ++j) v += tp[ph][j] * h[j]; pk = std::max (pk, std::fabs (v)); }
+        return pk;
+    }
+    inline void process (float& l, float& r, float ceil, float relMs, bool mx, bool useTp, double fs, float& grDb)
+    {
+        const float pk = std::max (peakOf (0, l, useTp), peakOf (1, r, useTp));
+        const float cd = useTp ? ceil * 0.977f : ceil;   // margem de 0,2 dB para o erro do estimador de true-peak
+        rh[(size_t) rp] = pk > cd ? cd / pk : 1.0f; if (++rp >= N) rp = 0;
         float m = 1.0f; for (float v : rh) m = std::min (m, v);
         msum += m - mh[(size_t) mp]; mh[(size_t) mp] = m; if (++mp >= N) mp = 0;
         const float g = (float) (msum / N);
-
         const float depth = -linToDb (env);
-        const float c = coefMs (relMs * (1.0f + depth / 6.0f), fs);       // release dependente do programa
-        env = g < env ? g : g + (env - g) * c;
-        const float cLo = coefMs (relMs * 3.0f * (1.0f + depth / 6.0f), fs);
-        envLo = g < envLo ? g : g + (envLo - g) * cLo;
-
+        env = g < env ? g : g + (env - g) * coefMs (relMs * (1.0f + depth / 6.0f), fs);
+        envLo = g < envLo ? g : g + (envLo - g) * coefMs (relMs * 3.0f * (1.0f + depth / 6.0f), fs);
         const float xl = dly[0][(size_t) dp], xr = dly[1][(size_t) dp];
         dly[0][(size_t) dp] = l; dly[1][(size_t) dp] = r; if (++dp >= D) dp = 0;
-
-        float lo[2], hi[2];
-        xo[0].process (xl, lo[0], hi[0]); xo[1].process (xr, lo[1], hi[1]);
+        float lo[2], hi[2]; xo[0].process (xl, lo[0], hi[0]); xo[1].process (xr, lo[1], hi[1]);
         if (mx) { const float gl = std::min (env, envLo); l = env * hi[0] + gl * lo[0]; r = env * hi[1] + gl * lo[1]; }
-        else    { l = env * xl; r = env * xr; }
+        else { l = env * xl; r = env * xr; }
         l = softClip (l, ceil); r = softClip (r, ceil);
-        grDb = linToDb (env);
-        grLoDb = mx ? linToDb (std::min (env, envLo)) : grDb;
+        grDb = linToDb (env); grLoDb = mx ? linToDb (std::min (env, envLo)) : grDb;
     }
 };
+
+//==============================================================================
+struct Analyzer   // buffers circulares (escrita no audio, leitura na interface) para osciloscopio e FFT
+{
+    static constexpr int N = 8192;
+    std::array<float, N> in {}, out {}; std::atomic<int> wp { 0 };
+    inline void push (float i, float o) { const int w = wp.load (std::memory_order_relaxed); in[(size_t) w] = i; out[(size_t) w] = o; wp.store ((w + 1) & (N - 1), std::memory_order_release); }
+    void snapshot (bool output, int n, float* dst) const
+    { const int w = wp.load (std::memory_order_acquire); const auto& s = output ? out : in; for (int i = 0; i < n; ++i) dst[i] = s[(size_t) ((w - n + i) & (N - 1))]; }
+};
+
+// FFT radix-2 -> magnitude em dB (janela de Hann). n = potencia de 2; saida com n/2 valores.
+inline void fftMagDb (const float* x, int n, float* outDb)
+{
+    std::vector<float> re ((size_t) n), im ((size_t) n, 0.0f);
+    for (int i = 0; i < n; ++i) re[(size_t) i] = x[i] * (0.5f - 0.5f * std::cos (2.0f * (float) kPi * (float) i / (float) (n - 1)));
+    for (int i = 1, j = 0; i < n; ++i) { int bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { std::swap (re[(size_t) i], re[(size_t) j]); } }
+    for (int len = 2; len <= n; len <<= 1)
+    {
+        const float ang = -2.0f * (float) kPi / (float) len, wr = std::cos (ang), wi = std::sin (ang);
+        for (int i = 0; i < n; i += len)
+        {
+            float cr = 1, ci = 0;
+            for (int k = 0; k < len / 2; ++k)
+            {
+                const size_t a = (size_t) (i + k), b = (size_t) (i + k + len / 2);
+                const float tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+                const float ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+            }
+        }
+    }
+    for (int i = 0; i < n / 2; ++i) outDb[i] = pwrToDb ((re[(size_t) i] * re[(size_t) i] + im[(size_t) i] * im[(size_t) i]) * 4.0f / ((float) n * (float) n) * 4.0f);
+}
 
 //==============================================================================
 struct Meters
@@ -425,39 +537,37 @@ struct Meters
     std::atomic<float> inPk { -90 }, outPk { -90 }, agcGr { 0 }, limGr { 0 }, mom { -90 }, shortT { -90 }, ldGain { 0 };
     std::atomic<float> inL { -90 }, inR { -90 }, outL { -90 }, outR { -90 };
     std::atomic<float> agcB { 0 }, hfBoost { 0 }, stAct { 0 }, bassGr { 0 }, ldGr { 0 };
+    std::atomic<float> speech { 0 }, agcGate { 0 }, mbGate { 0 }, structure { 0 };
     std::atomic<float> mb[5] {};
 };
 
 class Engine
 {
 public:
-    Meters meters;
+    Meters meters; Analyzer analyzer;
 
     void prepare (double sr)
     {
-        fs = sr; dc.prepare (fs); sub.prepare (fs); st.prepare (fs); hf.prepare (fs); lim.prepare (fs);
-        pre.prepare (fs); post.prepare (fs);
-        for (auto& b : hpf) b.reset();
-        sc = 1.0f - coefMs (20, fs); mixC = 1.0f - coefMs (50, fs);
-        pkDecay = coefMs (300, fs);
-        ldGain = bsGain = ldDes = bsDes = 0; mixSm = P.procOn ? 1.0f : 0.0f; inSm = 1.0f; passSm = 1.0f;
-        tick = 0; mMom = mShort = -90;
+        fs = sr; dc.prepare (fs); rot.prepare (fs); sub.prepare (fs); st.prepare (fs); hf.prepare (fs); lim.prepare (fs); wl.prepare (fs);
+        pre.prepare (fs); post.prepare (fs); spd.prepare (fs);
+        sc = 1.0f - coefMs (20, fs); mixC = 1.0f - coefMs (50, fs); pkDecay = coefMs (300, fs);
+        ldGain = bsGain = ldDes = bsDes = 0; mixSm = P.procOn ? 1.0f : 0.0f; inSm = 1.0f; passSm = 1.0f; tick = 0; mMom = mShort = -90; tonePh = 0;
+        rawDly[0].assign ((size_t) lim.D, 0.0f); rawDly[1].assign ((size_t) lim.D, 0.0f); rawPos = 0; bypSm = P.bypass ? 1.0f : 0.0f;
+        for (int c = 0; c < 2; ++c) { pcLp[c].reset(); }
     }
     int latency() const { return lim.D; }
+    double sampleRate() const { return fs; }
 
     void setParams (const Params& p)
     {
         P = p; const float depth = clampf (P.lessMore / 5.0f, 0.0f, 2.0f);
         for (int c = 0; c < 2; ++c)
-        {
-            hpf[c].highpass (fs, P.hpfHz, 0.7071);
-            bass[c].set (fs, P.bassMonoSel == 0 ? 80.0 : 100.0);
-        }
-        eq.setup (fs, P);
-        agc.update (P, fs, depth);
-        mb.update (P, fs, depth);
+        { hpf[c].highpass (fs, P.hpfHz, 0.7071); bass[c].set (fs, P.bassMonoSel == 0 ? 80.0 : 100.0);
+          const double f = std::min ((double) P.pcLp, 0.45 * fs); pcLp[c].lowpass (fs, f, 0.7071); pcLp2[c].lowpass (fs, f, 0.7071); }
+        eq.setup (fs, P); agc.update (P, fs, depth); mb.update (P, fs, depth); tb.update (P, fs, depth);
         inTarget = dbToLin (P.inDb); passTarget = dbToLin (P.passDb); ceilLin = dbToLin (P.ceilDb);
         ldAtk = coefMs (40, fs); ldRel = coefMs (1500, fs); bsAtk = coefMs (8, fs); bsRel = coefMs (400, fs);
+        depthLM = depth;
     }
 
     void process (float* pl, float* pr, int n)
@@ -466,38 +576,47 @@ public:
         for (int i = 0; i < n; ++i)
         {
             float L = pl[i], R = pr[i];
+            const float rawL = L, rawR = R;
             inPk = std::max (inPk * pkDecay, std::max (std::fabs (L), std::fabs (R)));
             inPkL = std::max (inPkL * pkDecay, std::fabs (L)); inPkR = std::max (inPkR * pkDecay, std::fabs (R));
 
             passSm += (passTarget - passSm) * sc;
             const float passL = L * passSm, passR = R * passSm;
 
-            // ---- cadeia de processamento ----
+            if (P.tstOn) { tonePh += 2.0 * kPi * P.tstHz / fs; if (tonePh > 2 * kPi) tonePh -= 2 * kPi; L = R = (float) std::sin (tonePh) * dbToLin (P.tstDb); }
+
+            // ---- condicionamento de entrada ----
             if (P.dc) dc.process (L, R);
             inSm += (inTarget - inSm) * sc; L *= inSm; R *= inSm;
             if (P.hpfOn) { L = hpf[0].process (L); R = hpf[1].process (R); }
+            if (P.phaseRot) rot.process (L, R);
+            spd.push (0.5f * (L + R), 0.5f * (L - R));
+            const bool isSp = P.spMode == 2 || (P.spMode == 0 && spd.speech);
+
+            // ---- AGC de 2 bandas -> estereo -> graves -> EQ -> HF ----
+            if (P.agcOn) agc.process (L, R, P);
+            st.process (L, R, P.stMode, P.stAmt, P.stRatio, P.stDepth);
+            wl.process (L, R, P.pcWidth);
             if (P.bassMono)
             {
-                float loL, hiL, loR, hiR;
-                bass[0].process (L, loL, hiL); bass[1].process (R, loR, hiR);
+                float loL, hiL, loR, hiR; bass[0].process (L, loL, hiL); bass[1].process (R, loR, hiR);
                 const float m = 0.5f * (loL + loR); L = m + hiL; R = m + hiR;
             }
-            if (P.sub > 0.0f) { const float s = sub.process (0.5f * (L + R)) * P.sub; L += s; R += s; }
+            if (P.sub > 0.0f && ! isSp) { const float s = sub.process (0.5f * (L + R)) * P.sub; L += s; R += s; }
             if (P.eqOn) eq.process (L, R);
-            st.process (L, R, P.stMode, P.stAmt);
             hf.process (L, R, P.hfOn, P.hfTarget, P.hfMax);
-            if (P.agcOn) agc.process (L, R, P);
-            if (P.mbOn)  mb.process (L, R, P);
+
+            // ---- dinamica: 5 bandas OU 2 bandas ----
+            if (P.structure == 1) tb.process (L, R, P, depthLM);
+            else if (P.mbOn) mb.process (L, R, P, isSp, ceilLin);
 
             // ---- controle de loudness (feed-forward, K-weighted) ----
             pre.push (L, R);
             if (++tick >= 64)
             {
                 tick = 0;
-                const float Lm = pre.momentary(), Ls = pre.shortTerm(), Lc = 0.4f * Lm + 0.6f * Ls;
-                const bool active = Lm > -60.0f;
-                if (! P.ldOn) ldDes = 0;
-                else if (active) ldDes = clampf (P.ldTarget - Lc, -20.0f, P.ldRange);
+                const float Lm = pre.momentary(), Ls = pre.shortTerm(), Lc = 0.4f * Lm + 0.6f * Ls; const bool active = Lm > -60.0f;
+                if (! P.ldOn) ldDes = 0; else if (active) ldDes = clampf (P.ldTarget - Lc, -20.0f, P.ldRange);
                 bsDes = (P.bsOn && active) ? std::min (0.0f, (P.ldTarget + P.bsTol) - (Lm + ldGain)) : 0.0f;
                 mMom = post.momentary(); mShort = post.shortTerm();
             }
@@ -505,33 +624,42 @@ public:
             bsGain = bsDes + (bsGain - bsDes) * (bsDes < bsGain ? bsAtk : bsRel);
             const float g = dbToLin (ldGain + bsGain); L *= g; R *= g;
 
-            // ---- passagem suave: processado <-> pass-through (ambos seguem para o limitador de seguranca) ----
+            // ---- passagem suave: processado <-> pass-through (ambos seguem para o limitador) ----
             mixSm += ((P.procOn ? 1.0f : 0.0f) - mixSm) * mixC;
-            L = passL * (1.0f - mixSm) + L * mixSm;
-            R = passR * (1.0f - mixSm) + R * mixSm;
+            L = passL * (1.0f - mixSm) + L * mixSm; R = passR * (1.0f - mixSm) + R * mixSm;
 
-            // ---- limitador de picos ----
-            lim.process (L, R, ceilLin, P.limRel, P.limMx, fs, limGr);
+            // ---- PreCode: passa-baixas para codecs de baixo bitrate; depois limitador de pico ----
+            if (P.pcLp < 19900.0f) { L = pcLp2[0].process (pcLp[0].process (L)); R = pcLp2[1].process (pcLp[1].process (R)); }
+            lim.process (L, R, ceilLin, P.limRel, P.limMx, P.limTp, fs, limGr);
+
+            // ---- bypass total (mesma latencia) ----
+            const float dryL = rawDly[0][(size_t) rawPos], dryR = rawDly[1][(size_t) rawPos];
+            rawDly[0][(size_t) rawPos] = rawL; rawDly[1][(size_t) rawPos] = rawR; if (++rawPos >= (int) rawDly[0].size()) rawPos = 0;
+            bypSm += ((P.bypass ? 1.0f : 0.0f) - bypSm) * sc;
+            L = L * (1.0f - bypSm) + dryL * bypSm; R = R * (1.0f - bypSm) + dryR * bypSm;
+
             post.push (L, R);
             outPk = std::max (outPk * pkDecay, std::max (std::fabs (L), std::fabs (R)));
             outPkL = std::max (outPkL * pkDecay, std::fabs (L)); outPkR = std::max (outPkR * pkDecay, std::fabs (R));
+            analyzer.push (0.5f * (dryL + dryR), 0.5f * (L + R));
             pl[i] = L; pr[i] = R;
         }
         meters.inPk = linToDb (inPk); meters.outPk = linToDb (outPk);
-        meters.agcGr = agc.meter; meters.limGr = limGr; meters.mom = mMom; meters.shortT = mShort;
-        meters.ldGain = ldGain + bsGain;
+        meters.agcGr = agc.meter; meters.limGr = limGr; meters.mom = mMom; meters.shortT = mShort; meters.ldGain = ldGain + bsGain;
         meters.inL = linToDb (inPkL); meters.inR = linToDb (inPkR); meters.outL = linToDb (outPkL); meters.outR = linToDb (outPkR);
         meters.agcB = agc.gr[0]; meters.hfBoost = hf.boost; meters.stAct = st.gate;
         meters.bassGr = -lim.grLoDb; meters.ldGr = std::max (0.0f, -(ldGain + bsGain));
-        for (int k = 0; k < 5; ++k) meters.mb[k] = mb.grMeter[k];
+        meters.speech = (P.spMode == 2 || (P.spMode == 0 && spd.speech)) ? 1.0f : 0.0f;
+        meters.agcGate = agc.gated ? 1.0f : 0.0f; meters.mbGate = (P.structure == 1 ? tb.gated : mb.gated) ? 1.0f : 0.0f; meters.structure = (float) P.structure;
+        for (int k = 0; k < 5; ++k) meters.mb[k] = P.structure == 1 ? (k < 2 ? tb.grMeter[k] : 0.0f) : mb.grMeter[k];
     }
 
 private:
     double fs = 48000; Params P;
-    DcBlock dc; Biquad hpf[2]; LR4 bass[2]; SubSynth sub; EqBank eq; StereoSynth st; HfEnhancer hf;
-    Agc agc; MultiBand mb; LoudMeter pre, post; Limiter lim;
-    float inPkL = 0, inPkR = 0, outPkL = 0, outPkR = 0;
-    float inPk = 0, outPk = 0, pkDecay = 0.9999f, sc = 0.001f, mixC = 0.001f, mixSm = 1, inSm = 1, passSm = 1;
+    DcBlock dc; PhaseRotator rot; Biquad hpf[2], pcLp[2], pcLp2[2]; LR4 bass[2]; SubSynth sub; EqBank eq; StereoEnhancer st; WidthLimit wl; HfEnhancer hf; SpeechDetector spd;
+    Agc agc; MultiBand mb; TwoBand tb; LoudMeter pre, post; Limiter lim;
+    float inPkL = 0, inPkR = 0, outPkL = 0, outPkR = 0, inPk = 0, outPk = 0, pkDecay = 0.9999f, sc = 0.001f, mixC = 0.001f, mixSm = 1, inSm = 1, passSm = 1;
+    std::vector<float> rawDly[2]; int rawPos = 0; float bypSm = 0, depthLM = 1; double tonePh = 0;
     float inTarget = 1, passTarget = 1, ceilLin = 0.89f;
     float ldGain = 0, bsGain = 0, ldDes = 0, bsDes = 0, ldAtk = 0, ldRel = 0, bsAtk = 0, bsRel = 0, mMom = -90, mShort = -90;
     int tick = 0;

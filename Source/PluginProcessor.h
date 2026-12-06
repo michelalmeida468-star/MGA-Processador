@@ -31,6 +31,8 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     opx::Engine engine;
+    opx::ChangeTracker tracker;
+    static juce::String U (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
     juce::AudioProcessorValueTreeState apvts;
 
 private:

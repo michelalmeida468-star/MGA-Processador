@@ -9,7 +9,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout OptiProcessor::createLayout(
     for (const auto& d : opx::paramDefs())
     {
         const juce::ParameterID pid { juce::String (d.id), 1 };
-        const juce::String name (d.name);
+        const juce::String name = U (d.name);
         if (d.kind == 0)
             l.add (std::make_unique<juce::AudioParameterFloat> (pid, name,
                    juce::NormalisableRange<float> (d.lo, d.hi, d.step, d.skew), d.def));
@@ -17,7 +17,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout OptiProcessor::createLayout(
             l.add (std::make_unique<juce::AudioParameterBool> (pid, name, d.def > 0.5f));
         else
         {
-            juce::StringArray ch; for (auto& c : d.choices) ch.add (juce::String (c));
+            juce::StringArray ch; for (auto& c : d.choices) ch.add (U (c));
             l.add (std::make_unique<juce::AudioParameterChoice> (pid, name, ch, (int) d.def));
         }
     }
@@ -65,7 +65,7 @@ void OptiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
 int OptiProcessor::getNumPrograms() { return (int) opx::presets().size(); }
 const juce::String OptiProcessor::getProgramName (int i)
 {
-    return juce::String (opx::presets()[(size_t) juce::jlimit (0, getNumPrograms() - 1, i)].name);
+    return U (opx::presets()[(size_t) juce::jlimit (0, getNumPrograms() - 1, i)].name);
 }
 
 void OptiProcessor::setCurrentProgram (int index)
@@ -74,6 +74,9 @@ void OptiProcessor::setCurrentProgram (int index)
     currentPreset = index;
     const auto vals = opx::presetValues (index);
     const auto& defs = opx::paramDefs();
+    std::vector<float> cur (defs.size());
+    for (size_t i = 0; i < defs.size(); ++i) cur[i] = apvts.getRawParameterValue (juce::String (defs[i].id))->load();
+    tracker.markChanges (cur, vals);                       // destaca na interface o que a predefinicao mudou
     for (size_t i = 0; i < defs.size(); ++i)
         if (auto* prm = apvts.getParameter (juce::String (defs[i].id)))
             prm->setValueNotifyingHost (prm->convertTo0to1 (vals[i]));

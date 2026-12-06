@@ -14,10 +14,33 @@ namespace
 {
 constexpr Int32 makeId (char a, char b, char c, char d) { return ((Int32) a << 24) | ((Int32) b << 16) | ((Int32) c << 8) | (Int32) d; }
 
+// hosts VST2 esperam texto ANSI/ASCII: dobra acentos do UTF-8 (a, e, i, o, u, c)
+std::string asciiFold (const std::string& s)
+{
+    std::string o;
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        const unsigned char c = (unsigned char) s[i];
+        if (c < 0x80) { o += (char) c; continue; }
+        if (c == 0xC3 && i + 1 < s.size())
+        {
+            const unsigned char d = (unsigned char) s[++i]; char r = '?';
+            if (d >= 0xA0 && d <= 0xA5) r = 'a'; else if (d == 0xA7) r = 'c'; else if (d >= 0xA8 && d <= 0xAB) r = 'e';
+            else if (d >= 0xAC && d <= 0xAF) r = 'i'; else if (d >= 0xB2 && d <= 0xB6) r = 'o'; else if (d >= 0xB9 && d <= 0xBC) r = 'u';
+            else if (d >= 0x80 && d <= 0x85) r = 'A'; else if (d == 0x87) r = 'C'; else if (d >= 0x88 && d <= 0x8B) r = 'E';
+            else if (d >= 0x8C && d <= 0x8F) r = 'I'; else if (d >= 0x92 && d <= 0x96) r = 'O'; else if (d >= 0x99 && d <= 0x9C) r = 'U';
+            o += r;
+        }
+        else { while (i + 1 < s.size() && ((unsigned char) s[i + 1] & 0xC0) == 0x80) ++i; o += '?'; }
+    }
+    return o;
+}
+
 void copyStr (void* dst, const std::string& s, size_t maxLen)
 {
     if (! dst) return;
-    std::strncpy ((char*) dst, s.c_str(), maxLen - 1);
+    const std::string a = asciiFold (s);
+    std::strncpy ((char*) dst, a.c_str(), maxLen - 1);
     ((char*) dst)[maxLen - 1] = 0;
 }
 
@@ -32,6 +55,7 @@ struct Plugin : gui::Host
     double sr = 44100.0;
     std::vector<float> tmpL, tmpR;
     void* guiHandle = nullptr;
+    opx::ChangeTracker tracker;
     std::atomic<int> page { 0 };
 
     explicit Plugin (HostCallback cb) : host (cb)
@@ -77,6 +101,7 @@ struct Plugin : gui::Host
         idx = std::max (0, std::min (idx, effect.numPrograms - 1));
         curProgram = idx;
         const auto v = opx::presetValues (idx);
+        tracker.markChanges (snapshot(), v);          // destaca na interface o que mudou
         for (size_t i = 0; i < defs.size(); ++i) values[i].store (v[i]);
     }
 
@@ -90,6 +115,9 @@ struct Plugin : gui::Host
     int program() override { return curProgram.load(); }
     void setProgram (int idx) override { applyPreset (idx); if (host) host (&effect, hostUpdateDisplay, 0, 0, nullptr, 0.0f); }
     const opx::Meters& meters() override { return engine.meters; }
+    const opx::ChangeTracker& changes() override { return tracker; }
+    const opx::Analyzer& analyzer() override { return engine.analyzer; }
+    double sampleRate() override { return sr; }
     int currentPage() override { return page.load(); }
     void setPage (int i) override { page = i; }
 
