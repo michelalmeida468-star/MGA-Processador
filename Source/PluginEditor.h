@@ -1,38 +1,37 @@
 #pragma once
 #include "PluginProcessor.h"
-#include "ParamTable.h"
+#include "TrioUi.h"
 
-class OptiEditor : public juce::AudioProcessorEditor, private juce::Timer
+// Editor do VST3: mesma interface do VST2 (TrioUi), desenhada com juce::Graphics.
+class OptiEditor : public juce::AudioProcessorEditor, private juce::Timer, private opx::UiHost
 {
 public:
     explicit OptiEditor (OptiProcessor&);
-    ~OptiEditor() override;
+    ~OptiEditor() override { stopTimer(); }
     void paint (juce::Graphics&) override;
-    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
-    void timerCallback() override;
-    void showPage (int page);
-    void paintBridge (juce::Graphics&);
-    void paintAnalyzer (juce::Graphics&);
+    void timerCallback() override { repaint(); }
 
-    struct Ctl { int page; opx::UiItem item; juce::Component* control; juce::Label* label; };
+    // ---- opx::UiHost ----
+    float get (int i) override { return params[(size_t) i]->convertFrom0to1 (params[(size_t) i]->getValue()); }
+    void set (int i, float v) override { params[(size_t) i]->setValueNotifyingHost (params[(size_t) i]->convertTo0to1 (v)); }
+    void gesture (int i, bool begin) override { if (begin) params[(size_t) i]->beginChangeGesture(); else params[(size_t) i]->endChangeGesture(); }
+    int program() override { return proc.getCurrentProgram(); }
+    void setProgram (int i) override { proc.setCurrentProgram (i); }
+    const opx::Meters& meters() override { return proc.engine.meters; }
+    const opx::ChangeTracker& changes() override { return proc.tracker; }
+    const opx::Analyzer& analyzer() override { return proc.engine.analyzer; }
+    double sampleRate() override { return proc.engine.sampleRate(); }
+    int latency() override { return proc.getLatencySamples(); }
+    std::string formatName() override { return "VST3"; }
 
     OptiProcessor& proc;
-    struct OptiLaf : juce::LookAndFeel_V4 { juce::Font getTextButtonFont (juce::TextButton&, int) override { return juce::Font (juce::FontOptions (12.0f)); } };
-    OptiLaf laf;
-    opx::AnalyzerView view;
-    int currentPage = 0;
-    std::vector<Ctl> ctls;
-    juce::OwnedArray<juce::Label> labels;
-    juce::OwnedArray<juce::Slider> sliders;
-    juce::OwnedArray<juce::ToggleButton> buttons;
-    juce::OwnedArray<juce::ComboBox> combos;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sAtt;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> bAtt;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> cAtt;
-    juce::OwnedArray<juce::TextButton> tabs;
-    juce::ComboBox presetBox;
-    juce::TextButton prevBtn { "<" }, nextBtn { ">" }, bypassBtn;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
+    std::vector<juce::RangedAudioParameter*> params;
+    std::unique_ptr<opx::TrioUi> ui;
 };

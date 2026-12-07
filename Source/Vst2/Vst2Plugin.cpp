@@ -44,7 +44,7 @@ void copyStr (void* dst, const std::string& s, size_t maxLen)
     ((char*) dst)[maxLen - 1] = 0;
 }
 
-struct Plugin : gui::Host
+struct Plugin : opx::UiHost
 {
     AEffect effect {};
     HostCallback host = nullptr;
@@ -56,7 +56,6 @@ struct Plugin : gui::Host
     std::vector<float> tmpL, tmpR;
     void* guiHandle = nullptr;
     opx::ChangeTracker tracker;
-    std::atomic<int> page { 0 };
 
     explicit Plugin (HostCallback cb) : host (cb)
     {
@@ -118,8 +117,9 @@ struct Plugin : gui::Host
     const opx::ChangeTracker& changes() override { return tracker; }
     const opx::Analyzer& analyzer() override { return engine.analyzer; }
     double sampleRate() override { return sr; }
-    int currentPage() override { return page.load(); }
-    void setPage (int i) override { page = i; }
+    int latency() override { return engine.latency(); }
+    std::string formatName() override { return "VST2"; }
+    void gesture (int i, bool begin) override { if (host) host (&effect, begin ? hostBeginEdit : hostEndEdit, i, 0, nullptr, 0.0f); }
 
     static Plugin* self (AEffect* e) { return (Plugin*) e->object; }
 

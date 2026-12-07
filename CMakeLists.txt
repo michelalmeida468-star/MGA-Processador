@@ -9,7 +9,7 @@ option(OPTIPCX_BUILD_VST2 "Compilar DLL VST2 (wrapper proprio, sem JUCE)" ON)
 # ---------------------------------------------------------------- VST2 (sem JUCE)
 if(OPTIPCX_BUILD_VST2)
     add_library(OptiPCx_VST2 MODULE
-        Source/Vst2/Vst2Plugin.cpp Source/Vst2/Vst2Gui.cpp Source/Vst2/Vst2Gui.h Source/Vst2/vst2_abi.h Source/ParamTable.h Source/Dsp.h)
+        Source/Vst2/Vst2Plugin.cpp Source/Vst2/Vst2Gui.cpp Source/Vst2/Vst2Gui.h Source/Vst2/vst2_abi.h Source/TrioUi.h Source/ParamTable.h Source/Dsp.h)
     set_target_properties(OptiPCx_VST2 PROPERTIES
         OUTPUT_NAME "OptiPCx" PREFIX ""
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/vst2"
@@ -45,7 +45,7 @@ if(OPTIPCX_BUILD_VST3)
         COPY_PLUGIN_AFTER_BUILD FALSE)
 
     target_sources(OptiPCx PRIVATE
-        Source/Dsp.h Source/ParamTable.h
+        Source/Dsp.h Source/ParamTable.h Source/TrioUi.h
         Source/PluginProcessor.h Source/PluginProcessor.cpp
         Source/PluginEditor.h Source/PluginEditor.cpp)
 

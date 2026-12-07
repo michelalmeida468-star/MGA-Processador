@@ -52,7 +52,7 @@ enum : Int32
     opGetVendorVersion = 49, opCanDo = 51, opGetTailSize = 52, opGetVstVersion = 58
 };
 // opcodes plugin -> host
-enum : Int32 { hostAutomate = 0, hostVersion = 1, hostIOChanged = 13, hostUpdateDisplay = 42 };
+enum : Int32 { hostAutomate = 0, hostVersion = 1, hostIOChanged = 13, hostUpdateDisplay = 42, hostBeginEdit = 43, hostEndEdit = 44 };
 
 constexpr Int32 kCategoryEffect = 1;
 constexpr Int32 kVstVersion = 2400;

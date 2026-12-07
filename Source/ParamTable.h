@@ -89,7 +89,7 @@ inline const std::vector<ParamDef>& paramDefs()
         const float ef[4] { 100, 250, 1500, 6000 }, elo[4] { 30, 60, 300, 2000 }, ehi[4] { 400, 1000, 5000, 16000 };
         for (int i = 1; i < 4; ++i)
         {
-            const std::string n = N (i + 1), nm = i == 1 ? "Parametrico grave" : (i == 2 ? "Parametrico médio" : "Parametrico agudo");
+            const std::string n = N (i + 1), nm = i == 1 ? "Paramétrico grave" : (i == 2 ? "Paramétrico médio" : "Paramétrico agudo");
             F ("eq" + n + "_f", "EQ - " + nm + " Hz", elo[i], ehi[i], ef[i], 1, 0.35f);
             F ("eq" + n + "_g", "EQ - " + nm + " dB", -12, 12, 0, 0.1f);
             F ("eq" + n + "_q", "EQ - " + nm + " Q", 0.3f, 4, 0.7f, 0.01f);
@@ -113,7 +113,7 @@ inline const std::vector<ParamDef>& paramDefs()
         F ("agc_win", "AGC - Janela alvo (dB)", 0, 10, 3, 0.1f);
         F ("agc_winrel", "AGC - Release na janela (dB/s)", 0.5f, 20, 0.5f, 0.1f);
         F ("agc_gate", "AGC - Gate de silêncio (dB)", -80, -30, -55, 0.1f);
-        F ("agc_cpl", "AGC - Acoplamento graves/mestre (dB)", 0, 25, 10, 0.1f);
+        F ("agc_cpl", "AGC - Acoplamento (dB)", 0, 25, 10, 0.1f);
 
         B ("mb_on", "Multibanda - Compressor ligado", true);
         F ("mb_drive", "Multibanda - Drive (dB)", -12, 12, 0, 0.1f);
@@ -266,6 +266,61 @@ inline const std::vector<Preset>& presets()
         five ("Urbano Leve", "Grave forte e centrado (graves em mono), agudo discreto.", 7, -10, 120, 3.8f, 1, 4.0f, 1.0f, 0.0f, false, 0, 0, 2);
         r.back().v.push_back ({ "bmono_on", 1.0f });
 
+        // --- ampliacao: variacoes das familias e formatos brasileiros (valores proprios; o caratere segue as descricoes do manual) ---
+        five ("Uso Geral Médio", "Versátil: soa bem em voz e música. Release médio-rápido, adaptável a fontes diferentes.", 7, -14, 110, 3.4f, 0, 1.0f, 0.8f, 0.0f, false, 0, 0, 0);
+        five ("Uso Geral Pesado", "Mais denso e alto que o Médio; bom quando o ouvinte tem ruído de fundo.", 7, -12, 75, 4.2f, 0, 1.5f, 1.0f, 0.0f, false, 0, 0, 1);
+        five ("Música Média", "Música variada com densidade média e estéreo levemente realçado.", 7, -13, 110, 3.6f, 0, 1.5f, 0.8f, 0.5f, false, 1, 0.3f, 0);
+        five ("Música Pesada", "Música densa e alta, brilho e punch.", 7.5f, -10, 80, 4.4f, 0, 2.0f, 1.0f, 0.5f, true, 1, 0.3f, 1);
+        five ("Belas Artes", "Clássica e ópera: release lento, razão baixa, EQ plano. Muito transparente.", 5, -18, 220, 2.2f, 0, 0.0f, 0.0f, 0.0f, false, 0, 0, 0);
+        five ("Presença", "Realça os médios-altos para fontes escuras e abafadas; Menos-Mais alto.", 9, -11, 95, 4.4f, 0, 1.0f, 3.0f, 1.0f, true, 0, 0, 1);
+        add ("Notícias (gate alto)", "Como Notícias/Talk, mas com gate bem mais alto: não levanta ruído de fundo e telefone fica inteligível.", [&] (KV& k)
+            { S (k, "less_more", 7); S (k, "ld_tgt", -14); S (k, "hpf_hz", 80); S (k, "mb_relscale", 40); all5 (k, "mb_rat", 4.0f); S (k, "mb_gate", -42); S (k, "agc_gate", -42);
+              S (k, "dj_bass", 3); S (k, "eq3_f", 3000); S (k, "eq3_g", 2.0f); S (k, "agc_atk", 100); S (k, "st_mode", 0); S (k, "lim_mode", 0); });
+        five ("Rock Médio + Médios", "Rock médio com reforço em 250 Hz para corpo de guitarras e voz.", 7, -11, 100, 3.8f, 0, 2.0f, 1.5f, 0.5f, false, 1, 0.3f, 1);
+        S (r.back().v, "eq2_f", 250); S (r.back().v, "eq2_g", 2.5f); S (r.back().v, "eq2_q", 0.8f);
+        add ("Gregg LL (clipper duro)", "Gregg com clipper de graves duro e release rápido do limitador: mais punch no grave, menos 'respiração'.", [&] (KV& k)
+            { S (k, "less_more", 7); S (k, "ld_tgt", -10); S (k, "mb_x1", 200); S (k, "eq1_g", 2.5f); S (k, "eq2_f", 160); S (k, "eq2_g", -2.0f); S (k, "eq2_q", 0.9f);
+              all5 (k, "mb_rat", 4.0f); S (k, "mb_relscale", 110); S (k, "bc_mode", 3); S (k, "lim_rel", 50); S (k, "hf_on", 1); });
+        five ("Loud Hot + Bass (clipper duro)", "Loud Hot+Bass com clipper de graves duro para o máximo de punch.", 8, -7, 90, 4.8f, 1, 4.0f, 2.0f, 1.5f, true, 1, 0.4f, 3);
+        five ("Urbano Médio", "Grave forte e centrado, agudo discreto, densidade média.", 7.5f, -9, 110, 4.0f, 1, 3.5f, 1.0f, 0.5f, false, 0, 0, 2);
+        r.back().v.push_back ({ "bmono_on", 1.0f });
+        five ("Urbano Pesado + Sub", "Muito grave com sub-harmônicos e graves em mono; pesado e alto.", 8.5f, -8, 90, 4.6f, 1, 4.5f, 1.0f, 0.5f, false, 0, 0, 3);
+        r.back().v.push_back ({ "bmono_on", 1.0f }); r.back().v.push_back ({ "sub_amt", 0.4f });
+        add ("Clássica 2 Bandas (Aberto)", "Duas bandas com release longo e razão baixa: o mais natural da família.", [&] (KV& k)
+            { S (k, "struct_mode", 1); S (k, "less_more", 4); S (k, "ld_tgt", -20); S (k, "agc_ratio", 2); S (k, "agc_rng", 12); S (k, "agc_atk", 500);
+              S (k, "tb_rat", 1.6f); S (k, "tb_rel", 2000); S (k, "tb_cpl", 3); S (k, "phase_rot", 0); S (k, "lim_mode", 0); });
+        add ("Clássica 2 Bandas (Médio)", "Duas bandas um pouco mais firmes: bom para ouvir em ambientes ruidosos.", [&] (KV& k)
+            { S (k, "struct_mode", 1); S (k, "less_more", 6); S (k, "ld_tgt", -17); S (k, "agc_ratio", 3); S (k, "tb_rat", 2.6f); S (k, "tb_rel", 900); S (k, "tb_cpl", 4); S (k, "phase_rot", 0); });
+        add ("Instrumental", "Mesmo caráter do Jazz: silencioso, agudo limpo e macio, baixa fadiga de audição.", [&] (KV& k)
+            { S (k, "less_more", 4); S (k, "ld_tgt", -16); S (k, "mb_relscale", 190); all5 (k, "mb_rat", 2.4f); S (k, "eq1_g", 0.5f); S (k, "eq4_g", -1.0f); S (k, "bc_mode", 0); });
+        five ("Country Moderno", "Mais brilhante e frontal que o Country Médio, para o country atual.", 7.5f, -10, 100, 3.8f, 0, 2.0f, 1.5f, 0.5f, false, 1, 0.3f, 1);
+
+        // --- formatos brasileiros (desenho proprio) ---
+        five ("Sertanejo Universitário", "Voz e violão brilhantes à frente, bumbo forte, bem alto.", 8, -9, 100, 4.0f, 1, 2.0f, 1.5f, 1.0f, true, 1, 0.3f, 1);
+        five ("Sertanejo Raiz", "Natural e aberto: preserva viola e voz sem excesso de densidade.", 6, -12, 150, 3.0f, 0, 1.0f, 1.0f, 0.0f, false, 0, 0, 0);
+        five ("Funk Brasileiro (grave pesado)", "Grave profundo e duro, centrado (graves em mono) com sub-harmônicos.", 9, -8, 80, 4.8f, 1, 4.5f, 0.5f, 1.0f, false, 0, 0, 3);
+        r.back().v.push_back ({ "bmono_on", 1.0f }); r.back().v.push_back ({ "sub_amt", 0.5f });
+        five ("Pagode / Samba", "Percussão nítida e voz presente, densidade média, estéreo aberto.", 7, -11, 120, 3.4f, 0, 2.0f, 1.0f, 0.5f, false, 1, 0.3f, 0);
+        five ("Gospel / Louvor", "Voz coletiva e teclados com corpo; agudo macio, densidade média.", 7, -11, 130, 3.4f, 0, 1.5f, 1.5f, 0.0f, false, 1, 0.3f, 0);
+        five ("Forró / Baião", "Sanfona e zabumba com brilho e punch no grave.", 7.5f, -10, 110, 3.8f, 0, 2.0f, 1.5f, 1.0f, true, 1, 0.2f, 1);
+        five ("MPB / Bossa Nova", "Muito natural: release longo e EQ discreto para instrumentos acústicos.", 5.5f, -14, 170, 2.8f, 0, 0.5f, 0.5f, 0.0f, false, 1, 0.2f, 0);
+        five ("Pop Nacional", "Denso, brilhante e alto, estéreo realçado.", 8, -8, 100, 4.2f, 1, 2.5f, 1.5f, 1.0f, true, 1, 0.4f, 1);
+        five ("Rock Nacional", "Guitarras com presença e bateria com punch.", 7.5f, -9, 100, 4.0f, 0, 2.0f, 1.5f, 0.5f, false, 0, 0, 1);
+
+        // --- web, live e masterizacao ---
+        add ("Live / OBS Voz + Música", "Para transmissões ao vivo: detector fala/música automático, voz clara e loudness de -16 LUFS.", [&] (KV& k)
+            { S (k, "less_more", 6); S (k, "ld_tgt", -16); S (k, "hpf_hz", 70); S (k, "mb_relscale", 70); all5 (k, "mb_rat", 3.6f); S (k, "sp_mode", 0);
+              S (k, "eq3_f", 3000); S (k, "eq3_g", 1.5f); S (k, "lim_ceil", -1.0f); });
+        add ("Locução de Rádio Web", "Voz de locutor: passa-altas em 90 Hz, presença e release rápido; sem realce estéreo.", [&] (KV& k)
+            { S (k, "less_more", 7); S (k, "ld_tgt", -15); S (k, "hpf_hz", 90); S (k, "sp_mode", 2); S (k, "mb_relscale", 45); all5 (k, "mb_rat", 4.0f); S (k, "dj_bass", 2);
+              S (k, "eq2_f", 220); S (k, "eq2_g", -1.0f); S (k, "eq3_f", 3200); S (k, "eq3_g", 2.5f); S (k, "st_mode", 0); S (k, "lim_mode", 0); });
+        add ("Masterização Suave (sem AGC)", "Compressão paralela e suave de 5 bandas, sem AGC e sem controle de loudness.", [&] (KV& k)
+            { S (k, "agc_on", 0); S (k, "mb_par", 1); all5 (k, "mb_rat", 2.0f); S (k, "mb_knee", 12); S (k, "mb_c54", 6); S (k, "ld_on", 0); S (k, "bs_on", 0);
+              S (k, "in_db", 3); S (k, "lim_ceil", -0.3f); S (k, "hpf_on", 0); S (k, "phase_rot", 0); S (k, "less_more", 4); });
+        add ("Masterização Punch (sem AGC)", "Compressão paralela firme com ataques mais lentos: preserva o transiente e aumenta o volume.", [&] (KV& k)
+            { S (k, "agc_on", 0); S (k, "mb_par", 1); all5 (k, "mb_rat", 3.5f); all5 (k, "mb_atk", 25); S (k, "mb_knee", 8); S (k, "mb_c54", 5); S (k, "ld_on", 0); S (k, "bs_on", 0);
+              S (k, "in_db", 5); S (k, "lim_ceil", -0.3f); S (k, "hpf_on", 0); S (k, "phase_rot", 0); S (k, "less_more", 6); });
+
         // --- streaming / PreCode / normas ---
         add ("Streaming AAC 64 kbps (PreCode)", "Condiciona o sinal para codec de baixo bitrate: corte em 15 kHz, estéreo mais estreito, limitador de HF e teto -1,5 dBFS.", [&] (KV& k)
             { S (k, "less_more", 5); S (k, "ld_tgt", -16); S (k, "pc_lp", 15000); S (k, "pc_width", 0.6f); S (k, "hf_lim", -6); S (k, "lim_ceil", -1.5f); S (k, "hf_on", 0); S (k, "st_mode", 0); });
@@ -337,122 +392,6 @@ struct ChangeTracker
     { int n = 0; for (size_t i = 0; i < newV.size(); ++i) if (std::fabs (oldV[i] - newV[i]) > 1.0e-4f) { mark ((int) i); ++n; }
       lastCount.store (n); lastAt.store (nowMs()); return n; }
 };
-
-// ---- Layout de interface (abas no estilo do painel web de processadores broadcast) ----
-constexpr int kUiW = 1100, kUiMargin = 10, kUiRowH = 22, kUiBarH = 40, kUiBridgeH = 196, kUiTabH = 26, kUiPageH = 250, kUiTabW = 88;
-constexpr int kUiBridgeY = kUiBarH, kUiTabY = kUiBarH + kUiBridgeH, kUiPageY = kUiTabY + kUiTabH;
-constexpr int kUiH = kUiPageY + kUiPageH + 6;
-
-struct UiGroup { std::string title; int col; std::vector<int> params; };
-struct UiPage  { std::string title; int cols; std::vector<UiGroup> groups; bool analyzer = false; };
-struct UiItem  { int type; int param; int group; int x, y, w, h; };   // type: 0 moldura, 1 controle
-
-inline const std::vector<UiPage>& uiPages()
-{
-    static const std::vector<UiPage> pages = []
-    {
-        std::vector<UiPage> r;
-        auto n = [] (int i) { return std::to_string (i); };
-        auto grp = [] (const std::string& t, int col, const std::vector<std::string>& ids)
-        { UiGroup g; g.title = t; g.col = col; for (auto& i : ids) { const int k = paramIndex (i); if (k >= 0) g.params.push_back (k); } return g; };
-
-        r.push_back ({ "Menos-Mais", 3, { grp ("Menos-Mais", 0, { "less_more", "struct_mode" }),
-                                          grp ("Bypass / Passagem", 1, { "bypass", "proc_on", "pass_db" }),
-                                          grp ("Loudness alvo", 2, { "ld_on", "ld_tgt", "ld_rng" }),
-                                          grp ("Limitador de segurança BS.1770", 2, { "bs_on", "bs_tol" }) } });
-        r.push_back ({ "Estéreo", 3, { grp ("Realçador estéreo", 0, { "st_mode", "st_amt", "st_ratio", "st_depth" }),
-                                       grp ("Graves extras", 1, { "bmono_on", "bmono_hz", "sub_amt" }),
-                                       grp ("PreCode - largura estéreo", 2, { "pc_width" }) } });
-        r.push_back ({ "AGC", 3, { grp ("AGC de 2 bandas", 0, { "agc_on", "agc_thr", "agc_rng", "agc_ratio", "agc_mk" }),
-                                   grp ("Mestre / Graves", 1, { "agc_atk", "agc_rel", "agc_batk", "agc_brel", "agc_bthr" }),
-                                   grp ("Janela e gate", 2, { "agc_win", "agc_winrel", "agc_gate", "agc_cpl", "agc_xo" }) } });
-        r.push_back ({ "EQ", 3, { grp ("Shelf de graves", 0, { "eq_on", "eq1_f", "eq1_g", "eq_slope" }),
-                                  grp ("EQ paramétrico - grave e médio", 1, { "eq2_f", "eq2_g", "eq2_q", "eq3_f", "eq3_g", "eq3_q" }),
-                                  grp ("EQ paramétrico - agudo", 2, { "eq4_f", "eq4_g", "eq4_q" }),
-                                  grp ("Realce de agudos e voz", 2, { "hf_on", "hf_tgt", "hf_max", "dj_bass" }) } });
-        r.push_back ({ "Multibanda", 3, { grp ("Compressor multibanda", 0, { "mb_on", "mb_drive", "mb_relscale", "mb_knee" }),
-                                          grp ("Paralelo", 0, { "mb_par", "mb_pmix" }),
-                                          grp ("Expansor e gate", 1, { "mb_exp", "mb_gate" }),
-                                          grp ("Crossovers", 1, { "mb_x1", "mb_x2", "mb_x3", "mb_x4" }),
-                                          grp ("Acoplamento de bandas", 2, { "mb_c12", "mb_c23", "mb_c34", "mb_c43", "mb_c54" }) } });
-        UiPage comp { "Compressores", 5, {} };
-        for (int b = 1; b <= 5; ++b) comp.groups.push_back (grp ("Banda " + n (b), b - 1, { "mb_thr" + n (b), "mb_rat" + n (b), "mb_atk" + n (b), "mb_rel" + n (b) }));
-        r.push_back (comp);
-        r.push_back ({ "Modo Fala", 3, { grp ("Detector fala / música", 0, { "sp_mode" }), grp ("Ajustes quando é fala", 1, { "sp_thr", "sp_atk" }) } });
-        UiPage bm { "Bandmix", 5, {} };
-        for (int b = 1; b <= 5; ++b) bm.groups.push_back (grp ("Banda " + n (b), b - 1, { "mb_gain" + n (b), "bm_on" + n (b) }));
-        r.push_back (bm);
-        r.push_back ({ "Distorção", 3, { grp ("Clipper de graves", 0, { "bc_mode", "bc_db" }),
-                                         grp ("Limitador de HF e PreCode", 1, { "hf_lim", "pc_lp" }),
-                                         grp ("Limitador de pico", 2, { "lim_ceil", "lim_rel", "lim_mode", "lim_tp" }) } });
-        r.push_back ({ "2 Bandas", 3, { grp ("Compressor 2 bandas", 0, { "tb_drive", "tb_x", "tb_rat", "tb_knee" }),
-                                        grp ("Tempos", 1, { "tb_atkb", "tb_atkm", "tb_rel" }),
-                                        grp ("Limiares e acoplamento", 2, { "tb_thrb", "tb_thrm", "tb_cpl", "tb_gate" }) } });
-        r.push_back ({ "E/S", 3, { grp ("Entrada", 0, { "in_db", "dc", "hpf_on", "hpf_hz", "phase_rot" }),
-                                   grp ("Tom de teste", 1, { "tst_on", "tst_hz", "tst_db" }) } });
-        UiPage an { "Analisador", 1, {} }; an.analyzer = true; r.push_back (an);
-        return r;
-    }();
-    return pages;
-}
-
-inline std::string uiLabel (const ParamDef& d) { return d.label(); }
-
-inline std::vector<UiItem> uiPageItems (int page, int areaW)
-{
-    const auto& pg = uiPages()[(size_t) page];
-    const int colW = areaW / pg.cols;
-    std::vector<int> ycur ((size_t) pg.cols, 4);
-    std::vector<UiItem> out;
-    for (size_t gi = 0; gi < pg.groups.size(); ++gi)
-    {
-        const auto& g = pg.groups[gi];
-        const int x = g.col * colW + 4, y = ycur[(size_t) g.col], w = colW - 8, h = 24 + (int) g.params.size() * kUiRowH + 6;
-        out.push_back ({ 0, -1, (int) gi, x, y, w, h });
-        for (size_t i = 0; i < g.params.size(); ++i) out.push_back ({ 1, g.params[i], (int) gi, x + 8, y + 24 + (int) i * kUiRowH, w - 16, kUiRowH - 2 });
-        ycur[(size_t) g.col] += h + 6;
-    }
-    return out;
-}
-
-// ---- Ponte de medidores ----
-struct BridgeGroup
-{
-    const char* title; int type;      // 0 = nivel (de baixo p/ cima), 1 = reducao (de cima p/ baixo), 2 = centrado
-    float lo, hi; int n; float v[5]; const char* labels[5];
-};
-struct BridgeLed { const char* label; bool on; };
-
-inline std::vector<BridgeGroup> bridgeGroups (const Meters& m, float targetLufs)
-{
-    const float mom = m.mom.load(); const bool two = m.structure.load() > 0.5f;
-    std::vector<BridgeGroup> g;
-    g.push_back ({ "Entrada", 0, -36, 0, 2, { m.inL.load(), m.inR.load() }, { "L", "R" } });
-    g.push_back ({ "AGC", 1, 0, 24, 2, { m.agcB.load(), m.agcGr.load() }, { "G", "M" } });
-    g.push_back ({ "Realce HF", 0, 0, 10, 1, { m.hfBoost.load() }, { "" } });
-    g.push_back ({ "Estéreo", 0, 0, 1, 1, { m.stAct.load() }, { "" } });
-    if (two) g.push_back ({ "Redução 2 bandas", 1, 0, 24, 2, { m.mb[0].load(), m.mb[1].load() }, { "G", "M" } });
-    else g.push_back ({ "Redução 5 bandas", 1, 0, 24, 5, { m.mb[0].load(), m.mb[1].load(), m.mb[2].load(), m.mb[3].load(), m.mb[4].load() }, { "1", "2", "3", "4", "5" } });
-    g.push_back ({ "Loudness RG", 1, 0, 12, 1, { m.ldGr.load() }, { "" } });
-    g.push_back ({ "Limitador", 1, 0, 12, 1, { -m.limGr.load() }, { "" } });
-    g.push_back ({ "Lim. graves", 1, 0, 12, 1, { m.bassGr.load() }, { "" } });
-    g.push_back ({ "Loudness", 0, -36, 0, 1, { mom }, { "LUFS" } });
-    g.push_back ({ "LU", 2, -12, 12, 1, { mom - targetLufs }, { "LU" } });
-    g.push_back ({ "Saída", 0, -36, 0, 2, { m.outL.load(), m.outR.load() }, { "L", "R" } });
-    return g;
-}
-inline std::vector<BridgeLed> bridgeLeds (const Meters& m)
-{
-    const bool sp = m.speech.load() > 0.5f;
-    return { { "AGC GATE", m.agcGate.load() > 0.5f }, { "MB GATE", m.mbGate.load() > 0.5f }, { "FALA", sp }, { "MÚSICA", ! sp } };
-}
-inline int bridgeGroupW (const BridgeGroup& g) { return std::max (66, 26 + g.n * 19); }
-inline bool bridgeIsLoud (const BridgeGroup& g) { return std::string (g.title) == "Loudness" || std::string (g.title) == "LU"; }
-inline float bridgeNorm (const BridgeGroup& g, float v)
-{
-    if (g.type == 1) return clampf (v / g.hi, 0.0f, 1.0f);
-    return clampf ((v - g.lo) / (g.hi - g.lo), 0.0f, 1.0f);
-}
 
 // ---- Vista do analisador (osciloscopio + espectro FFT) compartilhada pelas duas interfaces ----
 struct AnalyzerView

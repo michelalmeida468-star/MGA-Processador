@@ -22,8 +22,8 @@ multibanda de rádio/streaming (AGC, compressor de 5 bandas, controle de loudnes
 - **PreCode (codecs de baixo bitrate):** corte de agudos, largura estéreo máxima, limitador de HF
 - **Loudness BS.1770** (alvo em LUFS) + limitador de segurança; **limitador de pico true-peak** (sobreamostragem 4x), modos Padrão e MX
 - **Bypass total** com mesma latência e **passagem** (só limitador); **tom de teste**
-- **34 predefinições** nas famílias Proteção, Country, Dance, Folk, Gold, Gregg, Jazz, Loud, Notícias/Talk, Esportes, Rock, Urbano, Streaming (PreCode), EBU R128 e ATSC A/85
-- **Interface:** ponte de medidores (entrada, AGC, realce HF, estéreo, redução de ganho, loudness, limitador, saída), LEDs de gate e fala/música, 12 abas, **osciloscópio e analisador de espectro (FFT)**, destaque em laranja do que cada predefinição alterou
+- **63 predefinições** em português: Proteção e 2 bandas, Uso Geral, Música, Belas Artes, Presença, Country, Dance, Folk, Gold, Gregg (inclui LL), Jazz/Instrumental, Loud (Hot+Bass, Slam, Compressed, Punchy), Notícias/Talk, Esportes, Rock (Denso, Médio, Aberto, Suave, Liso, +Grave, +Médios), Urbano, formatos brasileiros (Sertanejo, Funk, Pagode, Gospel, Forró, MPB, Pop e Rock nacional), Live/OBS, Rádio Web, Masterização, Streaming com PreCode, EBU R128 e ATSC A/85
+- **Interface única nos dois formatos (VST2 e VST3)**, no estilo do painel web de processadores broadcast "Trio": faixa de status, barra de medidores (entrada, AGC, realce HF, redução do multibanda, limitador, GR e LU do BS.1770, saída) com marcas de pico, espectro ao vivo no cabeçalho, abas "Parâmetros de Processamento / Predefinições / Configuração de E/S / Sistema", menu lateral azul, linhas escuras com slider fino, botões de opção e menus suspensos; lista de predefinições com a descrição e o que cada uma altera; osciloscópio e analisador FFT; destaque em laranja do que a predefinição mudou
 
 ## VST2 (.dll) — wrapper próprio, sem JUCE
 
