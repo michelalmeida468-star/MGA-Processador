@@ -1,0 +1,13 @@
+OptiPCx Studio - Aviso de licencas
+
+Este programa e um projeto independente. Nao e produto da Orban, nao usa codigo da Orban, e nao e afiliado a ela.
+"Orban" e "OPTIMOD" sao marcas registradas de seus respectivos donos.
+
+Componentes de terceiros:
+ - JUCE (https://juce.com) - licenca AGPLv3 (ou comercial). Ao distribuir este programa, o codigo-fonte correspondente deve ser disponibilizado sob a AGPLv3.
+ - LAME (MP3) - licenca LGPL.
+ - FDK-AAC (AAC / HE-AAC) - licenca do Fraunhofer FDK AAC Codec; verifique as condicoes antes de distribuir.
+ - libvorbis / libogg (Ogg Vorbis) - licenca BSD, incluidas no JUCE.
+
+O programa e fornecido "como esta", sem garantia. O envio de transmissoes pode exigir licencas de radiodifusao, de direitos autorais e
+de direitos conexos na sua regiao; a responsabilidade e do usuario.
