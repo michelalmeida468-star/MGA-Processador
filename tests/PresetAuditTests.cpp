@@ -1,0 +1,254 @@
+#include "ParamTable.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <numeric>
+#include <string>
+#include <vector>
+
+namespace
+{
+using namespace opx;
+constexpr double kFs = 48000.0;
+constexpr int kSeconds = 4;
+constexpr int kSamples = static_cast<int> (kFs * kSeconds);
+
+struct Metrics
+{
+    int index = 0;
+    std::string name, family, signal;
+    double inputRms = 0, outputRms = 0, gainDb = 0;
+    double inputPeak = 0, outputPeak = 0, crestDb = 0, correlation = 0, thd = 0;
+    double familyDeltaDb = 0;
+};
+
+void require (bool ok, const std::string& test, double value = 0.0)
+{
+    if (! ok)
+    {
+        std::cerr << "FAIL," << test << "," << value << "\n";
+        std::exit (1);
+    }
+}
+
+std::string familyOf (const std::string& n)
+{
+    if (n.find ("Proteção") != std::string::npos || n.find ("Clássica 2 Bandas") != std::string::npos) return "Proteção/2 bandas";
+    if (n.find ("Country") != std::string::npos) return "Country";
+    if (n.find ("Gold") != std::string::npos) return "Gold";
+    if (n.find ("Gregg") != std::string::npos) return "Gregg";
+    if (n.find ("Jazz") != std::string::npos || n == "Instrumental") return "Jazz/Instrumental";
+    if (n.find ("Loud") != std::string::npos) return "Loud";
+    if (n.find ("Notícias") != std::string::npos || n.find ("Esportes") != std::string::npos ||
+        n.find ("Podcast") != std::string::npos || n.find ("Locução") != std::string::npos ||
+        n.find ("Live / OBS") != std::string::npos) return "Voz/Locução";
+    if (n.find ("Rock") != std::string::npos) return "Rock";
+    if (n.find ("Urbano") != std::string::npos) return "Urbano";
+    if (n.find ("Sertanejo") != std::string::npos || n.find ("Funk") != std::string::npos ||
+        n.find ("Pagode") != std::string::npos || n.find ("Gospel") != std::string::npos ||
+        n.find ("Forró") != std::string::npos || n.find ("MPB") != std::string::npos ||
+        n.find ("Pop Nacional") != std::string::npos || n.find ("Rock Nacional") != std::string::npos) return "Formatos brasileiros";
+    if (n.find ("Masterização") != std::string::npos) return "Masterização";
+    if (n.find ("Streaming") != std::string::npos) return "Streaming";
+    if (n.find ("LUFS") != std::string::npos || n.find ("LKFS") != std::string::npos) return "Referências de loudness";
+    if (n.find ("Uso Geral") != std::string::npos) return "Uso geral";
+    if (n.find ("Música") != std::string::npos || n.find ("Belas Artes") != std::string::npos) return "Música/Instrumental";
+    if (n == "Padrão (Médio)") return "Base";
+    return "Outros";
+}
+
+double signalAt (const std::string& kind, int i, int channel)
+{
+    const double t = static_cast<double> (i) / kFs;
+    const double pan = channel == 0 ? 1.0 : 0.91;
+    if (kind == "tone997")
+        return 0.12 * std::sin (2.0 * kPi * 997.0 * t);
+    if (kind == "music_mix")
+    {
+        const double env = 0.72 + 0.18 * std::sin (2.0 * kPi * 0.37 * t);
+        const double x = 0.075 * std::sin (2.0 * kPi * 110.0 * t) +
+                         0.050 * std::sin (2.0 * kPi * 440.0 * t + 0.3) +
+                         0.035 * std::sin (2.0 * kPi * 880.0 * t + 0.7) +
+                         0.022 * std::sin (2.0 * kPi * 3520.0 * t + 0.2) +
+                         0.012 * std::sin (2.0 * kPi * 9000.0 * t);
+        return pan * env * x;
+    }
+    if (kind == "speech_like")
+    {
+        const double syllable = 0.18 + 0.82 * std::pow (0.5 + 0.5 * std::sin (2.0 * kPi * 3.4 * t), 2.0);
+        const double carrier = 0.10 * std::sin (2.0 * kPi * 125.0 * t) +
+                               0.055 * std::sin (2.0 * kPi * 250.0 * t + 0.2) +
+                               0.035 * std::sin (2.0 * kPi * 750.0 * t + 0.5) +
+                               0.020 * std::sin (2.0 * kPi * 1800.0 * t + 0.7) +
+                               0.010 * std::sin (2.0 * kPi * 3400.0 * t);
+        return pan * syllable * carrier;
+    }
+    // Leito musical com ataques curtos a cada meio segundo.
+    const double bed = 0.035 * std::sin (2.0 * kPi * 82.4 * t) +
+                       0.025 * std::sin (2.0 * kPi * 329.6 * t) +
+                       0.018 * std::sin (2.0 * kPi * 1318.5 * t);
+    const int period = static_cast<int> (0.5 * kFs);
+    const int phase = i % period;
+    const double transient = phase < 180 ? 0.55 * std::exp (-static_cast<double> (phase) / 34.0) : 0.0;
+    return pan * (bed + transient);
+}
+
+double rmsOf (const std::vector<float>& x, int start)
+{
+    double sum = 0.0;
+    for (int i = start; i < kSamples; ++i) sum += static_cast<double> (x[static_cast<size_t> (i)]) * x[static_cast<size_t> (i)];
+    return std::sqrt (sum / (kSamples - start));
+}
+
+double peakOf (const std::vector<float>& x, int start)
+{
+    double peak = 0.0;
+    for (int i = start; i < kSamples; ++i) peak = std::max (peak, std::fabs (static_cast<double> (x[static_cast<size_t> (i)])));
+    return peak;
+}
+
+double toneThd (const std::vector<float>& x, int start, double hz)
+{
+    const int count = kSamples - start;
+    auto amp = [&] (int harmonic)
+    {
+        double si = 0.0, co = 0.0;
+        for (int j = 0; j < count; ++j)
+        {
+            const double a = 2.0 * kPi * hz * harmonic * (start + j) / kFs;
+            const double v = x[static_cast<size_t> (start + j)];
+            si += v * std::sin (a); co += v * std::cos (a);
+        }
+        return 2.0 * std::hypot (si, co) / count;
+    };
+    const double fundamental = amp (1);
+    double harmonicPower = 0.0;
+    for (int h = 2; h <= 10; ++h) { const double a = amp (h); harmonicPower += a * a; }
+    return std::sqrt (harmonicPower) / std::max (fundamental, 1.0e-12);
+}
+
+Metrics runOne (int index, const Preset& preset, const std::string& signal)
+{
+    const auto values = presetValues (index);
+    const Params params = buildParams (values);
+    Engine engine;
+    engine.prepare (kFs);
+    engine.setParams (params);
+
+    std::vector<float> in (kSamples), left (kSamples), right (kSamples);
+    for (int i = 0; i < kSamples; ++i)
+    {
+        const double xL = signalAt (signal, i, 0), xR = signalAt (signal, i, 1);
+        in[static_cast<size_t> (i)] = static_cast<float> (xL);
+        left[static_cast<size_t> (i)] = static_cast<float> (xL);
+        right[static_cast<size_t> (i)] = static_cast<float> (xR);
+    }
+    engine.process (left.data(), right.data(), kSamples);
+
+    constexpr int start = static_cast<int> (2.5 * kFs);
+    double cross = 0.0, inPower = 0.0, outPower = 0.0;
+    for (int i = start; i < kSamples; ++i)
+    {
+        const double a = in[static_cast<size_t> (i)], b = left[static_cast<size_t> (i)];
+        require (std::isfinite (b), preset.name + "_" + signal + "_finite", b);
+        cross += a * b; inPower += a * a; outPower += b * b;
+    }
+    Metrics m;
+    m.index = index; m.name = preset.name; m.family = familyOf (preset.name); m.signal = signal;
+    m.inputRms = std::sqrt (inPower / (kSamples - start));
+    m.outputRms = std::sqrt (outPower / (kSamples - start));
+    m.gainDb = 20.0 * std::log10 (std::max (m.outputRms, 1.0e-12) / std::max (m.inputRms, 1.0e-12));
+    m.inputPeak = peakOf (in, start);
+    m.outputPeak = std::max (peakOf (left, start), peakOf (right, start));
+    m.crestDb = 20.0 * std::log10 (std::max (m.outputPeak / std::max (m.outputRms, 1.0e-12), 1.0e-12));
+    m.correlation = cross / std::sqrt (std::max (inPower * outPower, 1.0e-24));
+    if (signal == "tone997") m.thd = toneThd (left, start, 997.0);
+    require (m.outputPeak < 1.25, preset.name + "_" + signal + "_peak_sanity", m.outputPeak);
+    return m;
+}
+
+void parallelBlendTest()
+{
+    Params p;
+    p.mbGate = -90.0f; p.mbExp = -100.0f; p.mbParallel = true;
+    p.mbDrive = 0.0f;
+    for (int k = 0; k < 5; ++k) { p.mbThr[k] = -34.0f; p.mbRat[k] = 4.0f; p.mbAtk[k] = 5.0f; p.mbRel[k] = 120.0f; }
+    MultiBand wet, dry, blend;
+    p.mbPmix = 0.0f; wet.update (p, kFs, 1.0f);
+    p.mbPmix = 1.0f; dry.update (p, kFs, 1.0f);
+    p.mbPmix = 0.35f; blend.update (p, kFs, 1.0f);
+    double maxBlendError = 0.0, maxDryError = 0.0;
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        const float x = static_cast<float> (0.28 * std::sin (2.0 * kPi * 110.0 * i / kFs) +
+                                            0.12 * std::sin (2.0 * kPi * 997.0 * i / kFs));
+        float wl=x, wr=x, dl=x, dr=x, bl=x, br=x;
+        wet.process (wl, wr, p, false, dbToLin (-1.0f));
+        dry.process (dl, dr, p, false, dbToLin (-1.0f));
+        blend.process (bl, br, p, false, dbToLin (-1.0f));
+        maxDryError = std::max (maxDryError, std::fabs (static_cast<double> (dl - x)));
+        maxBlendError = std::max (maxBlendError, std::fabs (static_cast<double> (bl - (0.65f * wl + 0.35f * x))));
+    }
+    require (maxDryError < 1.0e-6, "parallel_100_percent_dry", maxDryError);
+    require (maxBlendError < 2.0e-5, "parallel_weighted_crossfade", maxBlendError);
+    const auto& ps = presets();
+    const auto soft = presetValues (56), punch = presetValues (57);
+    require (std::fabs (soft[static_cast<size_t> (paramIndex ("mb_pmix"))] - 0.35f) < 1.0e-6f,
+             "master_soft_dry_mix", soft[static_cast<size_t> (paramIndex ("mb_pmix"))]);
+    require (std::fabs (punch[static_cast<size_t> (paramIndex ("mb_pmix"))] - 0.45f) < 1.0e-6f,
+             "master_punch_dry_mix", punch[static_cast<size_t> (paramIndex ("mb_pmix"))]);
+    (void) ps;
+}
+
+void writeAudit()
+{
+    const auto& ps = presets();
+    require (ps.size() == 63, "expected_63_presets", static_cast<double> (ps.size()));
+    const std::vector<std::string> signals { "tone997", "music_mix", "speech_like", "transients" };
+    std::vector<Metrics> all;
+    all.reserve (ps.size() * signals.size());
+    for (size_t i = 0; i < ps.size(); ++i)
+        for (const auto& signal : signals)
+            all.push_back (runOne (static_cast<int> (i), ps[i], signal));
+
+    std::map<std::pair<std::string, std::string>, std::vector<double>> familyGains;
+    for (const auto& m : all) familyGains[{m.family, m.signal}].push_back (m.gainDb);
+    std::map<std::pair<std::string, std::string>, double> medians;
+    for (auto& entry : familyGains)
+    {
+        auto& v = entry.second;
+        std::sort (v.begin(), v.end());
+        medians[entry.first] = v[v.size() / 2];
+    }
+    for (auto& m : all) m.familyDeltaDb = m.gainDb - medians[{m.family, m.signal}];
+
+    std::ofstream csv ("preset-audit.csv", std::ios::binary);
+    require (csv.good(), "open_preset_audit_csv");
+    csv << "preset_index,preset_name,family,signal,input_rms,output_rms,gain_db,input_peak,output_peak,crest_db,correlation,tone_thd_percent,delta_vs_family_median_db\n";
+    csv << std::setprecision (10);
+    for (const auto& m : all)
+        csv << (m.index + 1) << "," << m.name << "," << m.family << "," << m.signal << ","
+            << m.inputRms << "," << m.outputRms << "," << m.gainDb << ","
+            << m.inputPeak << "," << m.outputPeak << "," << m.crestDb << ","
+            << m.correlation << "," << (m.thd * 100.0) << "," << m.familyDeltaDb << "\n";
+    require (csv.good(), "write_preset_audit_csv");
+
+    std::cout << "PRESETS," << ps.size() << "\n";
+    std::cout << "RENDERED_CASES," << all.size() << "\n";
+    std::cout << "SIGNALS,tone997;music_mix;speech_like;transients\n";
+    std::cout << "REPORT,preset-audit.csv\n";
+    std::cout << "RESULT,PASS\n";
+}
+}
+
+int main()
+{
+    parallelBlendTest();
+    writeAudit();
+    return 0;
+}
