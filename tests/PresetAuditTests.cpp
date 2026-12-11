@@ -157,9 +157,11 @@ Metrics runOne (int index, const Preset& preset, const std::string& signal)
 
     constexpr int start = static_cast<int> (2.5 * kFs);
     double cross = 0.0, inPower = 0.0, outPower = 0.0;
+    const int latency = engine.latency();
     for (int i = start; i < kSamples; ++i)
     {
-        const double a = in[static_cast<size_t> (i)], b = left[static_cast<size_t> (i)];
+        const int source = std::max (0, i - latency);
+        const double a = in[static_cast<size_t> (source)], b = left[static_cast<size_t> (i)];
         require (std::isfinite (b), preset.name + "_" + signal + "_finite", b);
         cross += a * b; inPower += a * a; outPower += b * b;
     }
