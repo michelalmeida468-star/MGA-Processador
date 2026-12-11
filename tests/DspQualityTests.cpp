@@ -31,7 +31,7 @@ double referenceTruePeak (const std::vector<float>& x)
             const double w = z < 1.0 ? 0.35875 + 0.48829 * std::cos (opx::kPi * z)
                                                + 0.14128 * std::cos (2.0 * opx::kPi * z)
                                                + 0.01168 * std::cos (3.0 * opx::kPi * z) : 0.0;
-            const double sinc = ad < 1.0e-12 ? 1.0 : std::sin (kPi * delta) / (kPi * delta);
+            const double sinc = ad < 1.0e-12 ? 1.0 : std::sin (opx::kPi * delta) / (opx::kPi * delta);
             coeff[ph][j] = sinc * w;
             sum += coeff[ph][j];
         }
@@ -70,8 +70,8 @@ double runTruePeakCeilingTest (double fs, bool multiband)
         {
             const float ramp = i < 64 ? (float) i / 64.0f : (i > active - 65 ? (float) (active - i) / 64.0f : 1.0f);
             const double t = (double) i / fs;
-            l = ramp * (2.1f * std::sin (2.0 * kPi * 18731.0 * t) + 0.35f * std::sin (2.0 * kPi * 997.0 * t));
-            r = ramp * (1.8f * std::sin (2.0 * kPi * 19317.0 * t + 0.41) + 0.28f * std::sin (2.0 * kPi * 1301.0 * t));
+            l = ramp * (2.1f * std::sin (2.0 * opx::kPi * 18731.0 * t) + 0.35f * std::sin (2.0 * opx::kPi * 997.0 * t));
+            r = ramp * (1.8f * std::sin (2.0 * opx::kPi * 19317.0 * t + 0.41) + 0.28f * std::sin (2.0 * opx::kPi * 1301.0 * t));
             if (i == (int) (fs * 0.071)) { l += 1.25f; r -= 1.05f; }
         }
         limiter.process (l, r, ceiling, 80.0f, multiband, true, fs, gr);
@@ -115,7 +115,7 @@ int main()
     float l = 0.0f, r = 0.0f;
     for (int i = 0; i < 48000 * 3; ++i)
     {
-        const float x = 0.25f * std::sin (2.0f * (float) kPi * 997.0f * i / 48000.0f);
+        const float x = 0.25f * std::sin (2.0f * (float) opx::kPi * 997.0f * i / 48000.0f);
         l = r = x;
         agc.process (l, r, p);
         check (finite (l) && finite (r) && finite (agc.meter), "agc_finite");
@@ -127,7 +127,7 @@ int main()
     meter.prepare (48000.0);
     for (int i = 0; i < 48000 * 4; ++i)
     {
-        const float x = 0.1f * std::sin (2.0f * (float) kPi * 1000.0f * i / 48000.0f);
+        const float x = 0.1f * std::sin (2.0f * (float) opx::kPi * 1000.0f * i / 48000.0f);
         meter.push (x, x);
     }
     check (finite (meter.momentary()) && finite (meter.shortTerm()), "loudness_meter_finite");
@@ -145,9 +145,9 @@ int main()
     float maxMb = 0.0f;
     for (int i = 0; i < 48000 * 2; ++i)
     {
-        float a = 0.18f * std::sin (2.0f * (float) kPi * 90.0f * i / 48000.0f)
-                + 0.12f * std::sin (2.0f * (float) kPi * 900.0f * i / 48000.0f)
-                + 0.08f * std::sin (2.0f * (float) kPi * 9000.0f * i / 48000.0f);
+        float a = 0.18f * std::sin (2.0f * (float) opx::kPi * 90.0f * i / 48000.0f)
+                + 0.12f * std::sin (2.0f * (float) opx::kPi * 900.0f * i / 48000.0f)
+                + 0.08f * std::sin (2.0f * (float) opx::kPi * 9000.0f * i / 48000.0f);
         float b = 0.9f * a;
         mb.process (a, b, p, false, dbToLin (p.ceilDb));
         check (finite (a) && finite (b), "multiband_finite");
