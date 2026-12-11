@@ -63,9 +63,11 @@ tests/                    testes automatizados do DSP
 
 ## Limitações conhecidas
 
-- Crossovers Linkwitz-Riley de fase mínima; sem opção de fase linear.
-- O modo “MX-style” é uma aproximação simples, não um modelo psicoacústico.
-- Não há loudness integrado (gated) nem suporte a mono; o processamento atual é estéreo.
+- Crossovers Linkwitz-Riley de fase mínima; a estrutura de duas bandas ainda não reproduz a arquitetura de fase linear do 5950 HD.
+- O controle “Menos-Mais” atualmente escala principalmente as razões de compressão/AGC; ainda não é um macro de intensidade que coordena todos os estágios.
+- O modo “MX-style” é uma aproximação. Quando True Peak está ligado, a recomposição MX dividida em bandas é desativada para priorizar o teto interamostral.
+- O controlador de loudness usa janelas momentânea e short-term; não há loudness integrado com gating. Presets de -14/-23/-24 LUFS/LKFS são referências de alvo, não modos de conformidade.
+- Não há suporte a mono; o processamento atual é estéreo.
 - A latência e o comportamento devem ser conferidos no host e no fluxo de áudio reais.
 
 ## Licença
