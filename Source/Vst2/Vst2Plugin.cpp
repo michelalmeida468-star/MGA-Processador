@@ -1,4 +1,4 @@
-// OptiPCx - wrapper VST2 (sem JUCE). Usa o mesmo motor (Dsp.h) e a mesma tabela de parametros do VST3.
+// MGA Processador - wrapper VST2 (sem JUCE). Usa o mesmo motor (Dsp.h) e a mesma tabela de parametros do VST3.
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -73,7 +73,7 @@ struct Plugin : opx::UiHost
         effect.numParams = (Int32) defs.size();
         effect.numInputs = 2; effect.numOutputs = 2;
         effect.flags = kFlagCanReplacing | (gui::available() ? kFlagHasEditor : 0);
-        effect.uniqueID = makeId ('O', 'P', 'x', '1');
+        effect.uniqueID = makeId ('M', 'G', 'A', 'P');
         effect.version = 1000;
         effect.object = this;
         prepare (false);
@@ -190,9 +190,9 @@ struct Plugin : opx::UiHost
             case opMainsChanged:     if (value) p->prepare(); return 0;
             case opCanBeAutomated:   return 1;
             case opGetPlugCategory:  return kCategoryEffect;
-            case opGetEffectName:    copyStr (ptr, "OptiPCx", 32); return 1;
-            case opGetVendorString:  copyStr (ptr, "OptiPCx", 32); return 1;
-            case opGetProductString: copyStr (ptr, "OptiPCx", 32); return 1;
+            case opGetEffectName:    copyStr (ptr, "MGA Processador", 32); return 1;
+            case opGetVendorString:  copyStr (ptr, "MGA", 32); return 1;
+            case opGetProductString: copyStr (ptr, "MGA Processador", 32); return 1;
             case opGetVendorVersion: return 1000;
             case opGetTailSize:      return 0;
             case opGetVstVersion:    return kVstVersion;
