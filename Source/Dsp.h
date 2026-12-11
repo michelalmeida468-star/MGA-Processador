@@ -447,55 +447,114 @@ inline float softClip (float x, float c)
     return x < 0 ? -y : y;
 }
 
-struct Limiter   // limitador look-ahead (2 ms) com deteccao de true-peak (sobreamostragem 4x por sinc janelada de 12 pontos)
+struct Limiter   // limitador look-ahead com estimativa true-peak 4x por FIR sinc de 32 taps
 {
-    static constexpr int TAPS = 12, LAG = 5;      // LAG: atraso (amostras) entre a amostra analisada e a mais recente
-    int N = 96, D = 100, dp = 0, rp = 0, mp = 0; std::vector<float> dly[2], rh, mh; double msum = 0;
-    float env = 1, envLo = 1, grLoDb = 0, hist[2][TAPS] {}, tp[3][TAPS] {}; LR4 xo[2];
+    static constexpr int TAPS = 32, PHASES = 3, LAG = 15;
+    int N = 96, D = 110, dp = 0, rp = 0;
+    std::vector<float> dly[2], rh;
+    float env = 1, envLo = 1, grLoDb = 0, hist[2][TAPS] {}, tp[PHASES][TAPS] {};
+    LR4 xo[2];
+
     void prepare (double fs)
     {
-        N = std::max (2, (int) std::lround (fs * 0.002)); D = N - 1 + LAG;
-        dly[0].assign ((size_t) D, 0.f); dly[1].assign ((size_t) D, 0.f); rh.assign ((size_t) N, 1.f); mh.assign ((size_t) N, 1.f);
-        msum = N; dp = rp = mp = 0; env = envLo = 1; std::memset (hist, 0, sizeof hist); xo[0].set (fs, 250); xo[1].set (fs, 250);
-        for (int ph = 0; ph < 3; ++ph)
+        N = std::max (2, (int) std::lround (fs * 0.002));
+        D = N - 1 + LAG;
+        dly[0].assign ((size_t) D, 0.f);
+        dly[1].assign ((size_t) D, 0.f);
+        rh.assign ((size_t) N, 1.f);
+        dp = rp = 0;
+        env = envLo = 1;
+        grLoDb = 0;
+        std::memset (hist, 0, sizeof hist);
+        xo[0].set (fs, 250);
+        xo[1].set (fs, 250);
+
+        // Interpolador polifásico 4x: fases 1/4, 1/2 e 3/4.
+        // FIR sinc de 32 taps com janela Blackman-Harris de 4 termos.
+        // Cada fase é normalizada para ganho DC unitário.
+        for (int ph = 0; ph < PHASES; ++ph)
         {
-            const double t = 0.25 * (ph + 1); double sum = 0;
+            const double frac = 0.25 * (ph + 1);
+            double sum = 0.0;
             for (int j = 0; j < TAPS; ++j)
             {
-                const double dd = 5.0 + t - j, s = std::fabs (dd) < 1e-9 ? 1.0 : std::sin (kPi * dd) / (kPi * dd), u = dd / 6.0, w = std::fabs (u) < 1.0 ? 0.5 + 0.5 * std::cos (kPi * u) : 0.0;
-                tp[ph][j] = (float) (s * w); sum += tp[ph][j];
+                const double delta = (double) j - (16.0 + frac);
+                const double ad = std::fabs (delta);
+                const double x = ad / 16.0;
+                double w = 0.0;
+                if (x < 1.0)
+                    w = 0.35875 + 0.48829 * std::cos (kPi * x)
+                                  + 0.14128 * std::cos (2.0 * kPi * x)
+                                  + 0.01168 * std::cos (3.0 * kPi * x);
+                const double sinc = ad < 1.0e-12 ? 1.0 : std::sin (kPi * delta) / (kPi * delta);
+                tp[ph][j] = (float) (sinc * w);
+                sum += tp[ph][j];
             }
-            for (int j = 0; j < TAPS; ++j) tp[ph][j] = (float) (tp[ph][j] / sum);
+            const double inv = 1.0 / sum;
+            for (int j = 0; j < TAPS; ++j)
+                tp[ph][j] = (float) (tp[ph][j] * inv);
         }
     }
+
     inline float peakOf (int c, float x, bool useTp)
     {
-        float* h = hist[c]; std::memmove (h, h + 1, sizeof (float) * (TAPS - 1)); h[TAPS - 1] = x;
-        float pk = std::fabs (h[6]);                      // amostra analisada (LAG amostras atras da mais recente)
+        float* h = hist[c];
+        std::memmove (h, h + 1, sizeof (float) * (TAPS - 1));
+        h[TAPS - 1] = x;
+
+        // O índice 16 é o instante inteiro alinhado com o atraso LAG.
+        float pk = std::fabs (h[16]);
         if (useTp)
-            for (int ph = 0; ph < 3; ++ph) { float v = 0; for (int j = 0; j < TAPS; ++j) v += tp[ph][j] * h[j]; pk = std::max (pk, std::fabs (v)); }
+            for (int ph = 0; ph < PHASES; ++ph)
+            {
+                double v = 0.0;
+                for (int j = 0; j < TAPS; ++j)
+                    v += (double) tp[ph][j] * h[j];
+                pk = std::max (pk, (float) std::fabs (v));
+            }
         return pk;
     }
+
     inline void process (float& l, float& r, float ceil, float relMs, bool mx, bool useTp, double fs, float& grDb)
     {
         const float pk = std::max (peakOf (0, l, useTp), peakOf (1, r, useTp));
-        const float cd = useTp ? ceil * 0.977f : ceil;   // margem de 0,2 dB para o erro do estimador de true-peak
-        rh[(size_t) rp] = pk > cd ? cd / pk : 1.0f; if (++rp >= N) rp = 0;
-        // Use o menor ganho requerido na janela look-ahead. A media dos minimos
-        // (implementacao anterior) podia ficar acima do ganho necessario para um
-        // pico recente e, portanto, deixar passar overshoot antes do soft clipper.
+        // Reserva conservadora de 0,5 dB para erro residual do estimador,
+        // alterações de forma de onda e tolerâncias de ponto flutuante.
+        const float cd = useTp ? ceil * dbToLin (-0.5f) : ceil;
+        rh[(size_t) rp] = pk > cd ? cd / pk : 1.0f;
+        if (++rp >= N) rp = 0;
+
+        // Menor ganho requerido na janela look-ahead; não fazer média dos mínimos.
         float g = 1.0f;
         for (float v : rh) g = std::min (g, v);
+
         const float depth = -linToDb (env);
         env = g < env ? g : g + (env - g) * coefMs (relMs * (1.0f + depth / 6.0f), fs);
         envLo = g < envLo ? g : g + (envLo - g) * coefMs (relMs * 3.0f * (1.0f + depth / 6.0f), fs);
+
         const float xl = dly[0][(size_t) dp], xr = dly[1][(size_t) dp];
-        dly[0][(size_t) dp] = l; dly[1][(size_t) dp] = r; if (++dp >= D) dp = 0;
-        float lo[2], hi[2]; xo[0].process (xl, lo[0], hi[0]); xo[1].process (xr, lo[1], hi[1]);
-        if (mx) { const float gl = std::min (env, envLo); l = env * hi[0] + gl * lo[0]; r = env * hi[1] + gl * lo[1]; }
-        else { l = env * xl; r = env * xr; }
-        l = softClip (l, ceil); r = softClip (r, ceil);
-        grDb = linToDb (env); grLoDb = mx ? linToDb (std::min (env, envLo)) : grDb;
+        dly[0][(size_t) dp] = l;
+        dly[1][(size_t) dp] = r;
+        if (++dp >= D) dp = 0;
+
+        float lo[2], hi[2];
+        xo[0].process (xl, lo[0], hi[0]);
+        xo[1].process (xr, lo[1], hi[1]);
+        if (mx)
+        {
+            const float gl = std::min (env, envLo);
+            l = env * hi[0] + gl * lo[0];
+            r = env * hi[1] + gl * lo[1];
+        }
+        else
+        {
+            l = env * xl;
+            r = env * xr;
+        }
+        l = softClip (l, ceil);
+        r = softClip (r, ceil);
+        grDb = linToDb (env);
+        grLoDb = mx ? linToDb (std::min (env, envLo)) : grDb;
     }
 };
 
