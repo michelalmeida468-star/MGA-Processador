@@ -13,13 +13,15 @@ constexpr double pi = opx::kPi;
 constexpr double ceilingDb = -1.0;
 constexpr double toleranceDb = 0.02;
 
+int failureCount = 0;
+
 void require (bool ok, const std::string& label, double measured = 0.0)
 {
     if (! ok)
     {
+        ++failureCount;
         std::cerr << "FAIL," << label << ",measured_dBTP=" << measured
                   << ",ceiling_dBTP=" << ceilingDb << '\n';
-        std::exit (1);
     }
 }
 
@@ -173,6 +175,9 @@ int main()
             runCase (fs, mx, 3, 0);
             runCase (fs, mx, 4, 0);
         }
-    std::cout << "RESULT,PASS,all_true_peak_stress_cases\n";
-    return 0;
+    if (failureCount == 0)
+        std::cout << "RESULT,PASS,66_true_peak_stress_cases\n";
+    else
+        std::cout << "RESULT,FAIL," << failureCount << "_failed_of_66_true_peak_stress_cases\n";
+    return failureCount == 0 ? 0 : 1;
 }
