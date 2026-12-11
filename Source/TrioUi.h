@@ -257,7 +257,7 @@ private:
     {
         using namespace ui;
         c.fillRect (0, 0, W, statusH, bgSide);
-        c.text ("OPTIPCX DM", 6, 0, 200, statusH, white, 12, false, 0);
+        c.text ("MGA PROCESSADOR", 6, 0, 220, statusH, white, 12, true, 0);
         const int dv[] { 232, 336, 396, 770, 930 };
         for (int x : dv) c.fillRect (x, 0, 1, statusH, 0x3A3C39);
         c.text ("Entrada: Estéreo", 236, 0, 100, statusH, white, 12, false, 1);
@@ -386,9 +386,26 @@ private:
         using namespace ui;
         c.fillRect (0, meterBot, W, H - meterBot, bgContent);
         c.fillRect (0, meterBot, sideW, H - meterBot, bgSide);
-        // marca propria (aneis concentricos + nome)
-        c.circle (28, tabY + 15, 14, 0xB9BBB8, false); c.circle (28, tabY + 15, 9, 0xB9BBB8, false); c.circle (28, tabY + 15, 4, 0xB9BBB8, true);
-        c.text ("OptiPCx", 48, tabY, 100, tabH, white, 13, true, 0);
+        // Identidade visual MGA Encoder: fundo violeta, ondas azuis, núcleo branco e sinal vermelho.
+        c.fillRect (14, tabY + 2, 30, 26, 0x382B83);
+        auto arc = [&] (int radius, int start, int end, Color color, int thickness)
+        {
+            std::vector<int> points;
+            for (int deg = start; deg <= end; deg += 12)
+            {
+                const float a = (float) deg * 3.14159265f / 180.0f;
+                points.push_back (29 + (int) std::lround (radius * std::cos (a)));
+                points.push_back (tabY + 15 + (int) std::lround (radius * std::sin (a)));
+            }
+            c.polyline (points, color, thickness);
+        };
+        arc (11, 125, 235, 0x66BCEB, 2);
+        arc (8, 125, 235, 0x66BCEB, 2);
+        arc (5, 125, 235, 0x66BCEB, 2);
+        c.circle (29, tabY + 15, 3, 0xFFFFFF, true);
+        c.circle (40, tabY + 24, 4, 0xFF4057, true);
+        c.text ("MGA", 50, tabY + 2, 90, 12, white, 12, true, 0);
+        c.text ("Processador", 50, tabY + 14, 96, 13, white, 10, false, 0);
         static const char* names[4] { "Parâmetros de Processamento", "Predefinições", "Configuração de E/S", "Sistema" };
         static const int wd[4] { 236, 130, 190, 90 };
         int px = 160;
@@ -544,7 +561,7 @@ private:
         const Meters& m = host.meters();
         const double fs = host.sampleRate();
         const std::vector<std::pair<std::string, std::string>> info {
-            { "Produto", "OptiPCx 0.3 (estrutura inspirada em processadores broadcast)" }, { "Formato", host.formatName() },
+            { "Produto", "MGA Processador" }, { "Formato", host.formatName() },
             { "Taxa de amostragem", std::to_string ((int) fs) + " Hz" },
             { "Latência", std::to_string (host.latency()) + " amostras (" + std::to_string ((int) (1000.0 * host.latency() / std::max (1.0, fs))) + " ms)" },
             { "Estrutura ativa", m.structure.load() > 0.5f ? "Duas bandas (purista)" : "Cinco bandas" },
