@@ -11,8 +11,8 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <cstring>
-#include <gdiplus.h>
 #include <objidl.h>
+#include <gdiplus.h>
 #include <wincrypt.h>
 #include <map>
 #include <memory>
