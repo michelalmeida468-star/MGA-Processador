@@ -270,6 +270,7 @@ void gateAndClipperStressTests()
     for (int i = 0; i < static_cast<int> (2 * kFs); ++i) { float l = 0, r = 0; agc.process (l, r, p); }
     require (agc.gated, "agc_gate_detects_silence");
     const float agcSilenceDeltaLow = std::fabs (agc.gr[0] - agcHeldLow), agcSilenceDeltaHigh = std::fabs (agc.gr[1] - agcHeldHigh);
+    std::cout << std::setprecision (10) << "AGC_SILENCE,held_low=" << agcHeldLow << ",held_high=" << agcHeldHigh << ",delta_low=" << agcSilenceDeltaLow << ",delta_high=" << agcSilenceDeltaHigh << ",gate=" << agc.gated << "\\n";
     require (agcSilenceDeltaLow < 1.0e-4f && agcSilenceDeltaHigh < 1.0e-4f, "agc_gate_holds_previous_gain");
     double agcNoisePower = 0.0;
     for (int i = 0; i < static_cast<int> (kFs); ++i)
@@ -279,6 +280,7 @@ void gateAndClipperStressTests()
     }
     require (agc.gated, "agc_gate_detects_low_noise");
     const float agcNoiseDeltaLow = std::fabs (agc.gr[0] - agcHeldLow), agcNoiseDeltaHigh = std::fabs (agc.gr[1] - agcHeldHigh);
+    std::cout << "AGC_NOISE,delta_low=" << agcNoiseDeltaLow << ",delta_high=" << agcNoiseDeltaHigh << ",noise_power=" << agcNoisePower / kFs << ",gate=" << agc.gated << "\\n";
     require (agcNoiseDeltaLow < 1.0e-4f && agcNoiseDeltaHigh < 1.0e-4f, "agc_gate_holds_gain_during_noise");
     require (agcNoisePower / kFs > 1.0e-16, "agc_gate_does_not_suppress_noise", agcNoisePower / kFs);
     std::cout << "AGC_HOLD,low_db=" << agcHeldLow << ",high_db=" << agcHeldHigh << ",silence_delta_low=" << agcSilenceDeltaLow << ",silence_delta_high=" << agcSilenceDeltaHigh << ",noise_delta_low=" << agcNoiseDeltaLow << ",noise_delta_high=" << agcNoiseDeltaHigh << ",noise_power=" << agcNoisePower / kFs << "\\n";
@@ -292,6 +294,7 @@ void gateAndClipperStressTests()
         mb.process (l, r, p, false, dbToLin (-1.0f));
     }
     float mbHeld[5]; for (int k = 0; k < 5; ++k) mbHeld[k] = mb.held[k];
+    std::cout << "MB_HELD"; for (int k = 0; k < 5; ++k) std::cout << "," << mbHeld[k]; std::cout << "\\n";
     for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; mb.process (l, r, p, false, dbToLin (-1.0f)); }
     require (mb.gated, "multiband_gate_detects_silence");
     for (int k = 0; k < 5; ++k) require (std::fabs (mb.held[k] - mbHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_" + std::to_string (k));
@@ -313,6 +316,7 @@ void gateAndClipperStressTests()
         float l = 0.25f * std::sin (2.0 * kPi * 80.0 * i / kFs), r = l; tb.process (l, r, p, 1.0f);
     }
     const float tbHeld0 = tb.held[0], tbHeld1 = tb.held[1];
+    std::cout << "TB_HELD," << tbHeld0 << "," << tbHeld1 << "\\n";
     for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; tb.process (l, r, p, 1.0f); }
     require (tb.gated, "two_band_gate_detects_silence");
     require (std::fabs (tb.held[0] - tbHeld0) < 1.0e-4f && std::fabs (tb.held[1] - tbHeld1) < 1.0e-4f,
