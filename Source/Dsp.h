@@ -449,7 +449,7 @@ inline float softClip (float x, float c)
 
 struct Limiter   // limitador look-ahead com estimativa true-peak 4x por FIR sinc de 32 taps
 {
-    static constexpr int TAPS = 32, PHASES = 3, LAG = 15;
+    static constexpr int TAPS = 32, PHASES = 3, LAG = 16;
     int N = 96, D = 110, dp = 0, rp = 0;
     std::vector<float> dly[2], rh;
     float env = 1, envLo = 1, grLoDb = 0, hist[2][TAPS] {}, tp[PHASES][TAPS] {};
@@ -478,7 +478,7 @@ struct Limiter   // limitador look-ahead com estimativa true-peak 4x por FIR sin
             double sum = 0.0;
             for (int j = 0; j < TAPS; ++j)
             {
-                const double delta = (double) j - (16.0 + frac);
+                const double delta = (double) j - (15.0 + frac);
                 const double ad = std::fabs (delta);
                 const double x = ad / 16.0;
                 double w = 0.0;
@@ -502,8 +502,8 @@ struct Limiter   // limitador look-ahead com estimativa true-peak 4x por FIR sin
         std::memmove (h, h + 1, sizeof (float) * (TAPS - 1));
         h[TAPS - 1] = x;
 
-        // O índice 16 é o instante inteiro alinhado com o atraso LAG.
-        float pk = std::fabs (h[16]);
+        // O índice 15 é o instante inteiro alinhado com o atraso LAG.
+        float pk = std::fabs (h[15]);
         if (useTp)
             for (int ph = 0; ph < PHASES; ++ph)
             {

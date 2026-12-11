@@ -10,7 +10,7 @@ namespace
 {
 void check (bool ok, const char* name)
 {
-    if (! ok) { std::cerr << "FAIL," << name << '\\n'; std::exit (1); }
+    if (! ok) { std::cerr << "FAIL," << name << '\n'; std::exit (1); }
 }
 bool finite (float x) { return std::isfinite (x); }
 
@@ -28,9 +28,9 @@ double referenceTruePeak (const std::vector<float>& x)
         {
             const double delta = (double) (j - 31) - frac;
             const double ad = std::fabs (delta), z = ad / 32.0;
-            const double w = z < 1.0 ? 0.35875 + 0.48829 * std::cos (kPi * z)
-                                               + 0.14128 * std::cos (2.0 * kPi * z)
-                                               + 0.01168 * std::cos (3.0 * kPi * z) : 0.0;
+            const double w = z < 1.0 ? 0.35875 + 0.48829 * std::cos (opx::kPi * z)
+                                               + 0.14128 * std::cos (2.0 * opx::kPi * z)
+                                               + 0.01168 * std::cos (3.0 * opx::kPi * z) : 0.0;
             const double sinc = ad < 1.0e-12 ? 1.0 : std::sin (kPi * delta) / (kPi * delta);
             coeff[ph][j] = sinc * w;
             sum += coeff[ph][j];
@@ -87,11 +87,11 @@ double runTruePeakCeilingTest (double fs, bool multiband)
     if (dbtp > ceilingDbtp + 0.02)
     {
         std::cerr << "FAIL,truepeak_ceiling_" << (int) fs << "_mx" << (multiband ? 1 : 0)
-                  << ",measured_dBTP=" << dbtp << ",ceiling_dBTP=" << ceilingDbtp << '\\n';
+                  << ",measured_dBTP=" << dbtp << ",ceiling_dBTP=" << ceilingDbtp << '\n';
         std::exit (1);
     }
     std::cout << "truepeak_reference_" << (int) fs << "_mx" << (multiband ? 1 : 0)
-              << "," << dbtp << ",dBTP\\n";
+              << "," << dbtp << ",dBTP\n";
     return dbtp;
 }
 }
@@ -99,7 +99,7 @@ double runTruePeakCeilingTest (double fs, bool multiband)
 int main()
 {
     using namespace opx;
-    std::cout << "metric,value,unit\\n";
+    std::cout << "metric,value,unit\n";
 
     // Curva estática: abaixo do limiar não comprime; acima deve ser monotônica
     // e respeitar a inclinação assintótica 1/ratio.
@@ -107,7 +107,7 @@ int main()
     const float g1 = compGainDb (-10.0f, -20.0f, 4.0f, 0.0f);
     const float g2 = compGainDb (0.0f, -20.0f, 4.0f, 0.0f);
     check (g2 < g1 && std::fabs ((g2 - g1) - (-7.5f)) < 0.02f, "compressor_ratio_law");
-    std::cout << "compressor_gain_at_0dbfs," << g2 << ",dB\\n";
+    std::cout << "compressor_gain_at_0dbfs," << g2 << ",dB\n";
 
     Params p;
     Agc agc;
@@ -121,7 +121,7 @@ int main()
         check (finite (l) && finite (r) && finite (agc.meter), "agc_finite");
     }
     check (agc.meter >= 0.0f && agc.meter <= p.agcRange + 0.1f, "agc_reduction_range");
-    std::cout << "agc_reduction_steady," << agc.meter << ",dB\\n";
+    std::cout << "agc_reduction_steady," << agc.meter << ",dB\n";
 
     LoudMeter meter;
     meter.prepare (48000.0);
@@ -132,8 +132,8 @@ int main()
     }
     check (finite (meter.momentary()) && finite (meter.shortTerm()), "loudness_meter_finite");
     check (std::fabs (meter.momentary() - meter.shortTerm()) < 0.15f, "loudness_windows_converge");
-    std::cout << "loudness_momentary," << meter.momentary() << ",LUFS_approx\\n";
-    std::cout << "loudness_short_term," << meter.shortTerm() << ",LUFS_approx\\n";
+    std::cout << "loudness_momentary," << meter.momentary() << ",LUFS_approx\n";
+    std::cout << "loudness_short_term," << meter.shortTerm() << ",LUFS_approx\n";
 
     // Aferição do limitador em três taxas e nos dois modos de recomposição.
     for (double fs : { 44100.0, 48000.0, 96000.0 })
@@ -153,7 +153,7 @@ int main()
         check (finite (a) && finite (b), "multiband_finite");
         maxMb = std::max (maxMb, std::max (std::fabs (a), std::fabs (b)));
     }
-    std::cout << "multiband_peak," << linToDb (maxMb) << ",dBFS\\n";
-    std::cout << "RESULT,PASS,\\n";
+    std::cout << "multiband_peak," << linToDb (maxMb) << ",dBFS\n";
+    std::cout << "RESULT,PASS,\n";
     return 0;
 }
