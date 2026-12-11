@@ -401,7 +401,17 @@ struct MultiBand   // compressor de 5 bandas: expansor descendente, gate, acopla
             y2 = comp[c][5].ap (y2);
             out[c] = y0 + y1 + y2 + y3 + y4;
         }
-        if (p.mbParallel) { l = out[0] + p.mbPmix * dryL; r = out[1] + p.mbPmix * dryR; } else { l = out[0]; r = out[1]; }
+        if (p.mbParallel)
+        {
+            // mbPmix representa a proporcao do sinal seco (0 = 100% processado,
+            // 1 = 100% seco). Soma ponderada evita o aumento de nivel de uma
+            // soma seca + processada em ganho integral.
+            const float dryMix = clampf (p.mbPmix, 0.0f, 1.0f);
+            const float wetMix = 1.0f - dryMix;
+            l = wetMix * out[0] + dryMix * dryL;
+            r = wetMix * out[1] + dryMix * dryR;
+        }
+        else { l = out[0]; r = out[1]; }
     }
 };
 
