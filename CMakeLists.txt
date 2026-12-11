@@ -53,6 +53,13 @@ if(MGA_PROCESSADOR_BUILD_VST2)
         target_compile_options(MGA_Processador_VST2 PRIVATE /W3 /fp:fast /O2 /utf-8)
         target_link_options(MGA_Processador_VST2 PRIVATE /DEBUG:NONE)
     endif()
+
+    if(WIN32 AND MGA_PROCESSADOR_BUILD_TESTS)
+        add_executable(MGA_Processador_VST2IdentityHostTest tests/Vst2IdentityHostTest.cpp)
+        target_include_directories(MGA_Processador_VST2IdentityHostTest PRIVATE Source/Vst2)
+        add_test(NAME MGA_Processador_VST2_HostIdentity
+            COMMAND MGA_Processador_VST2IdentityHostTest "$<TARGET_FILE:MGA_Processador_VST2>")
+    endif()
 endif()
 
 if(MGA_PROCESSADOR_BUILD_VST3)
@@ -86,4 +93,14 @@ if(MGA_PROCESSADOR_BUILD_VST3)
     target_link_libraries(MGA_Processador
         PRIVATE juce::juce_audio_utils juce::juce_audio_processors
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+    if(WIN32 AND MGA_PROCESSADOR_BUILD_TESTS)
+        add_executable(MGA_Processador_VST3IdentityHostTest tests/Vst3IdentityHostTest.cpp)
+        target_compile_definitions(MGA_Processador_VST3IdentityHostTest PRIVATE
+            JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(MGA_Processador_VST3IdentityHostTest PRIVATE
+            juce::juce_audio_processors
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+    endif()
 endif()
