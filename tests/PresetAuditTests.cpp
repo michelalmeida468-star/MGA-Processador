@@ -238,6 +238,118 @@ void parallelBlendTest()
     (void) ps;
 }
 
+
+void presetParameterGuardTests()
+{
+    const auto folk = presetValues (static_cast<int> (std::distance (presets().begin(),
+        std::find_if (presets().begin(), presets().end(), [] (const Preset& p) { return p.name == "Folk Tradicional"; }))));
+    const auto belas = presetValues (static_cast<int> (std::distance (presets().begin(),
+        std::find_if (presets().begin(), presets().end(), [] (const Preset& p) { return p.name == "Belas Artes"; }))));
+    const auto mpb = presetValues (static_cast<int> (std::distance (presets().begin(),
+        std::find_if (presets().begin(), presets().end(), [] (const Preset& p) { return p.name == "MPB / Bossa Nova"; }))));
+    auto value = [] (const std::vector<float>& v, const char* id) { return v[static_cast<size_t> (paramIndex (id))]; };
+    require (value (folk, "agc_mk") <= 3.01f && value (folk, "ld_rng") <= 4.01f, "folk_gain_staging");
+    require (value (belas, "agc_on") < 0.5f && value (belas, "ld_on") < 0.5f, "belas_preserve_dynamics");
+    require (value (mpb, "agc_mk") <= 3.01f && value (mpb, "ld_rng") <= 4.01f, "mpb_gain_staging");
+}
+
+void gateAndClipperStressTests()
+{
+    Params p;
+    p.agcGate = -40.0f; p.agcThr = -30.0f; p.agcRatio = 4.0f; p.agcRange = 20.0f;
+    p.agcMakeup = 0.0f; p.agcCpl = 25.0f; p.agcWin = 0.0f; p.agcWinRel = 20.0f;
+    p.agcAtk = 20.0f; p.agcRel = 150.0f; p.agcBAtk = 20.0f; p.agcBRel = 150.0f;
+    Agc agc; agc.update (p, kFs, 1.0f);
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        float l = 0.25f * std::sin (2.0 * kPi * 997.0 * i / kFs), r = l;
+        agc.process (l, r, p);
+    }
+    const float agcHeldLow = agc.gr[0], agcHeldHigh = agc.gr[1];
+    for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; agc.process (l, r, p); }
+    require (agc.gated, "agc_gate_detects_silence");
+    require (std::fabs (agc.gr[0] - agcHeldLow) < 1.0e-4f && std::fabs (agc.gr[1] - agcHeldHigh) < 1.0e-4f,
+             "agc_gate_holds_previous_gain");
+    double agcNoisePower = 0.0;
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        const float n = 0.0001f * (std::sin (2.0 * kPi * 997.0 * i / kFs) + 0.4f * std::sin (2.0 * kPi * 1733.0 * i / kFs));
+        float l = n, r = n; agc.process (l, r, p); agcNoisePower += static_cast<double> (l) * l;
+    }
+    require (agc.gated, "agc_gate_detects_low_noise");
+    require (std::fabs (agc.gr[0] - agcHeldLow) < 1.0e-4f && std::fabs (agc.gr[1] - agcHeldHigh) < 1.0e-4f,
+             "agc_gate_holds_gain_during_noise");
+    require (agcNoisePower / kFs > 1.0e-16, "agc_gate_does_not_suppress_noise", agcNoisePower / kFs);
+
+    p.mbGate = -40.0f; p.mbKnee = 0.0f; p.mbExp = -70.0f; p.mbDrive = 0.0f; p.mbRelScale = 100.0f;
+    for (int k = 0; k < 5; ++k) { p.mbThr[k] = -24.0f; p.mbRat[k] = 4.0f; p.mbAtk[k] = 5.0f; p.mbRel[k] = 120.0f; p.mbC[k] = 20.0f; p.mbGain[k] = 0.0f; p.bmOn[k] = true; }
+    MultiBand mb; mb.update (p, kFs, 1.0f);
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        float l = 0.25f * std::sin (2.0 * kPi * 80.0 * i / kFs), r = l;
+        mb.process (l, r, p, false, dbToLin (-1.0f));
+    }
+    float mbHeld[5]; for (int k = 0; k < 5; ++k) mbHeld[k] = mb.held[k];
+    for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; mb.process (l, r, p, false, dbToLin (-1.0f)); }
+    require (mb.gated, "multiband_gate_detects_silence");
+    for (int k = 1; k < 5; ++k) require (std::fabs (mb.held[k] - mbHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_" + std::to_string (k));
+    double mbNoisePower = 0.0;
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        const float n = 0.0001f * (std::sin (2.0 * kPi * 997.0 * i / kFs) + 0.4f * std::sin (2.0 * kPi * 1733.0 * i / kFs));
+        float l = n, r = n; mb.process (l, r, p, false, dbToLin (-1.0f)); mbNoisePower += static_cast<double> (l) * l;
+    }
+    require (mb.gated, "multiband_gate_detects_low_noise");
+    for (int k = 1; k < 5; ++k) require (std::fabs (mb.held[k] - mbHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_during_noise_" + std::to_string (k));
+    require (mbNoisePower / kFs > 1.0e-16, "multiband_gate_does_not_suppress_noise", mbNoisePower / kFs);
+
+    p.tbGate = -40.0f; p.tbThrB = -24.0f; p.tbThrM = -24.0f; p.tbRat = 4.0f;
+    p.tbAtkB = 5.0f; p.tbAtkM = 5.0f; p.tbRel = 120.0f; p.tbCpl = 20.0f;
+    TwoBand tb; tb.update (p, kFs, 1.0f);
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        float l = 0.25f * std::sin (2.0 * kPi * 80.0 * i / kFs), r = l; tb.process (l, r, p, 1.0f);
+    }
+    const float tbHeld0 = tb.held[0], tbHeld1 = tb.held[1];
+    for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; tb.process (l, r, p, 1.0f); }
+    require (tb.gated, "two_band_gate_detects_silence");
+    require (std::fabs (tb.held[0] - tbHeld0) < 1.0e-4f && std::fabs (tb.held[1] - tbHeld1) < 1.0e-4f,
+             "two_band_gate_holds_previous_gain");
+    double tbNoisePower = 0.0;
+    for (int i = 0; i < static_cast<int> (kFs); ++i)
+    {
+        const float n = 0.0001f * (std::sin (2.0 * kPi * 997.0 * i / kFs) + 0.4f * std::sin (2.0 * kPi * 1733.0 * i / kFs));
+        float l = n, r = n; tb.process (l, r, p, 1.0f); tbNoisePower += static_cast<double> (l) * l;
+    }
+    require (tb.gated, "two_band_gate_detects_low_noise");
+    require (std::fabs (tb.held[0] - tbHeld0) < 1.0e-4f && std::fabs (tb.held[1] - tbHeld1) < 1.0e-4f,
+             "two_band_gate_holds_gain_during_noise");
+    require (tbNoisePower / kFs > 1.0e-16, "two_band_gate_does_not_suppress_noise", tbNoisePower / kFs);
+
+    auto clipPeak = [] (int mode)
+    {
+        Params cp; cp.bClipMode = mode; cp.bClipDb = 3.0f; cp.mbGate = -90.0f; cp.mbKnee = 0.0f;
+        cp.mbExp = -70.0f; cp.mbDrive = 0.0f; cp.mbRelScale = 100.0f;
+        for (int k = 0; k < 5; ++k) { cp.mbThr[k] = 0.0f; cp.mbRat[k] = 1.0f; cp.mbAtk[k] = 5.0f; cp.mbRel[k] = 120.0f; cp.mbC[k] = 20.0f; cp.mbGain[k] = 0.0f; cp.bmOn[k] = true; }
+        MultiBand proc; proc.update (cp, kFs, 1.0f);
+        double peak = 0.0;
+        for (int i = 0; i < static_cast<int> (kFs); ++i)
+        {
+            float l = 0.68f * std::sin (2.0 * kPi * 60.0 * i / kFs), r = l;
+            proc.process (l, r, cp, false, dbToLin (-1.0f));
+            if (i > static_cast<int> (0.5 * kFs)) peak = std::max (peak, std::fabs (static_cast<double> (l)));
+        }
+        return peak;
+    };
+    const double noClip = clipPeak (0), soft = clipPeak (1), medium = clipPeak (2), hard = clipPeak (3);
+    const double threshold = dbToLin (-4.0f);
+    require (noClip > hard + 0.02, "hard_clipper_is_actually_triggered", noClip - hard);
+    require (soft < medium && medium < hard, "clipper_modes_have_ordered_knees", hard - soft);
+    require (hard <= threshold + 0.03, "hard_clipper_respects_low_band_threshold", hard);
+    std::cout << "GATE_TESTS,AGC;5-band;2-band;silence;low-noise;gain-hold;noise-passes\n";
+    std::cout << "CLIPPER_STRESS,no-clip=" << noClip << ",soft=" << soft << ",medium=" << medium << ",hard=" << hard << ",threshold=" << threshold << "\n";
+}
+
 void writeAudit()
 {
     const auto& ps = presets();
@@ -288,6 +400,8 @@ void writeAudit()
 int main()
 {
     parallelBlendTest();
+    presetParameterGuardTests();
+    gateAndClipperStressTests();
     writeAudit();
     return 0;
 }
