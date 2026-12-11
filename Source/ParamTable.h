@@ -326,9 +326,9 @@ inline const std::vector<Preset>& presets()
             { S (k, "less_more", 5); S (k, "ld_tgt", -16); S (k, "pc_lp", 15000); S (k, "pc_width", 0.6f); S (k, "hf_lim", -6); S (k, "lim_ceil", -1.5f); S (k, "hf_on", 0); S (k, "st_mode", 0); });
         add ("Streaming MP3 128 kbps (PreCode)", "PreCode moderado: corte em 17,5 kHz, largura estéreo 0,8 e teto -1,2 dBFS.", [&] (KV& k)
             { S (k, "less_more", 5); S (k, "ld_tgt", -14); S (k, "pc_lp", 17500); S (k, "pc_width", 0.8f); S (k, "hf_lim", -4); S (k, "lim_ceil", -1.2f); });
-        add ("Streaming -14 LUFS", "Alvo típico de plataformas de streaming, teto -1 dBFS.", [] (KV& k) { k.push_back ({ "ld_tgt", -14.0f }); k.push_back ({ "lim_ceil", -1.0f }); });
-        add ("EBU R128 (-23 LUFS)", "Norma europeia de transmissão: alvo -23 LUFS, tolerância 0,5 LU.", [] (KV& k) { k.push_back ({ "ld_tgt", -23.0f }); k.push_back ({ "bs_tol", 0.5f }); });
-        add ("ATSC A/85 (-24 LKFS)", "Norma de TV dos EUA: alvo -24 LKFS, teto -2 dBFS, tolerância 1 LU.", [] (KV& k) { k.push_back ({ "ld_tgt", -24.0f }); k.push_back ({ "lim_ceil", -2.0f }); k.push_back ({ "bs_tol", 1.0f }); });
+        add ("Alvo -14 LUFS (aproximado)", "Referência de controle momentâneo/curto prazo para streaming; não mede loudness integrado nem garante normalização de plataforma.", [] (KV& k) { k.push_back ({ "ld_tgt", -14.0f }); k.push_back ({ "lim_ceil", -1.0f }); });
+        add ("Referência -23 LUFS (não certificada)", "Ajusta o alvo do controlador para -23 LUFS; não implementa medição integrada com gating nem certifica conformidade EBU R128.", [] (KV& k) { k.push_back ({ "ld_tgt", -23.0f }); k.push_back ({ "bs_tol", 0.5f }); });
+        add ("Referência -24 LKFS (não certificada)", "Ajusta o alvo do controlador para -24 LKFS e o teto para -2 dBFS; não certifica conformidade ATSC A/85.", [] (KV& k) { k.push_back ({ "ld_tgt", -24.0f }); k.push_back ({ "lim_ceil", -2.0f }); k.push_back ({ "bs_tol", 1.0f }); });
         return r;
     }();
     return p;
