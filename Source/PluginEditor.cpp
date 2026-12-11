@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "MgaEncoderLogo.h"
 
 namespace
 {
@@ -11,6 +12,23 @@ struct JuceCanvas : opx::Canvas
     explicit JuceCanvas (juce::Graphics& gr) : g (gr) {}
     static juce::Font font (int size, bool bold) { return juce::Font (juce::FontOptions ((float) size, bold ? juce::Font::bold : juce::Font::plain)); }
 
+    static juce::Image& mgaLogo()
+    {
+        static juce::Image image = []
+        {
+            juce::MemoryBlock data;
+            juce::Base64::convertFromBase64 (data, juce::String (mga_logo::pngBase64));
+            juce::MemoryInputStream stream (data, false);
+            juce::PNGImageFormat png;
+            return png.decodeImage (stream);
+        }();
+        return image;
+    }
+    void drawMGAEncoderLogo (int x, int y, int w, int h) override
+    {
+        auto& logo = mgaLogo();
+        if (logo.isValid()) g.drawImage (logo, juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h));
+    }
     void fillRect (int x, int y, int w, int h, opx::Color c) override { if (w > 0 && h > 0) { g.setColour (col (c)); g.fillRect (x, y, w, h); } }
     void frameRect (int x, int y, int w, int h, opx::Color c) override { if (w > 0 && h > 0) { g.setColour (col (c)); g.drawRect (x, y, w, h, 1); } }
     void line (int x1, int y1, int x2, int y2, opx::Color c, int t) override { g.setColour (col (c)); g.drawLine ((float) x1, (float) y1, (float) x2, (float) y2, (float) t); }
