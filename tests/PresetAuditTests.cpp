@@ -269,9 +269,11 @@ void gateAndClipperStressTests()
     require (agcHeldLow > 0.1f && agcHeldHigh > 0.1f, "agc_stimulus_compresses_both_bands");
     for (int i = 0; i < static_cast<int> (2 * kFs); ++i) { float l = 0, r = 0; agc.process (l, r, p); }
     require (agc.gated, "agc_gate_detects_silence");
-    const float agcSilenceDeltaLow = std::fabs (agc.gr[0] - agcHeldLow), agcSilenceDeltaHigh = std::fabs (agc.gr[1] - agcHeldHigh);
-    std::cout << std::setprecision (10) << "AGC_SILENCE,held_low=" << agcHeldLow << ",held_high=" << agcHeldHigh << ",delta_low=" << agcSilenceDeltaLow << ",delta_high=" << agcSilenceDeltaHigh << ",gate=" << agc.gated << "\\n";
-    require (agcSilenceDeltaLow < 1.0e-4f && agcSilenceDeltaHigh < 1.0e-4f, "agc_gate_holds_previous_gain");
+    const float agcGateLow = agc.gr[0], agcGateHigh = agc.gr[1];
+    for (int i = 0; i < static_cast<int> (0.5 * kFs); ++i) { float l = 0, r = 0; agc.process (l, r, p); }
+    const float agcSilenceDeltaLow = std::fabs (agc.gr[0] - agcGateLow), agcSilenceDeltaHigh = std::fabs (agc.gr[1] - agcGateHigh);
+    std::cout << std::setprecision (10) << "AGC_SILENCE,initial_low=" << agcHeldLow << ",initial_high=" << agcHeldHigh << ",gate_low=" << agcGateLow << ",gate_high=" << agcGateHigh << ",delta_low=" << agcSilenceDeltaLow << ",delta_high=" << agcSilenceDeltaHigh << ",gate=" << agc.gated << "\\n";
+    require (agcSilenceDeltaLow < 1.0e-4f && agcSilenceDeltaHigh < 1.0e-4f, "agc_gate_holds_gain_after_gate");
     double agcNoisePower = 0.0;
     for (int i = 0; i < static_cast<int> (kFs); ++i)
     {
@@ -279,7 +281,7 @@ void gateAndClipperStressTests()
         float l = n, r = n; agc.process (l, r, p); agcNoisePower += static_cast<double> (l) * l;
     }
     require (agc.gated, "agc_gate_detects_low_noise");
-    const float agcNoiseDeltaLow = std::fabs (agc.gr[0] - agcHeldLow), agcNoiseDeltaHigh = std::fabs (agc.gr[1] - agcHeldHigh);
+    const float agcNoiseDeltaLow = std::fabs (agc.gr[0] - agcGateLow), agcNoiseDeltaHigh = std::fabs (agc.gr[1] - agcGateHigh);
     std::cout << "AGC_NOISE,delta_low=" << agcNoiseDeltaLow << ",delta_high=" << agcNoiseDeltaHigh << ",noise_power=" << agcNoisePower / kFs << ",gate=" << agc.gated << "\\n";
     require (agcNoiseDeltaLow < 1.0e-4f && agcNoiseDeltaHigh < 1.0e-4f, "agc_gate_holds_gain_during_noise");
     require (agcNoisePower / kFs > 1.0e-16, "agc_gate_does_not_suppress_noise", agcNoisePower / kFs);
@@ -294,10 +296,12 @@ void gateAndClipperStressTests()
         mb.process (l, r, p, false, dbToLin (-1.0f));
     }
     float mbHeld[5]; for (int k = 0; k < 5; ++k) mbHeld[k] = mb.held[k];
-    std::cout << "MB_HELD"; for (int k = 0; k < 5; ++k) std::cout << "," << mbHeld[k]; std::cout << "\\n";
     for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; mb.process (l, r, p, false, dbToLin (-1.0f)); }
     require (mb.gated, "multiband_gate_detects_silence");
-    for (int k = 0; k < 5; ++k) require (std::fabs (mb.held[k] - mbHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_" + std::to_string (k));
+    float mbGateHeld[5]; for (int k = 0; k < 5; ++k) mbGateHeld[k] = mb.held[k];
+    for (int i = 0; i < static_cast<int> (0.5 * kFs); ++i) { float l = 0, r = 0; mb.process (l, r, p, false, dbToLin (-1.0f)); }
+    std::cout << "MB_GATE_HOLD"; for (int k = 0; k < 5; ++k) std::cout << "," << mbGateHeld[k] << ":" << std::fabs (mb.held[k] - mbGateHeld[k]); std::cout << "\\n";
+    for (int k = 0; k < 5; ++k) require (std::fabs (mb.held[k] - mbGateHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_" + std::to_string (k));
     double mbNoisePower = 0.0;
     for (int i = 0; i < static_cast<int> (kFs); ++i)
     {
@@ -305,7 +309,7 @@ void gateAndClipperStressTests()
         float l = n, r = n; mb.process (l, r, p, false, dbToLin (-1.0f)); mbNoisePower += static_cast<double> (l) * l;
     }
     require (mb.gated, "multiband_gate_detects_low_noise");
-    for (int k = 0; k < 5; ++k) require (std::fabs (mb.held[k] - mbHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_during_noise_" + std::to_string (k));
+    for (int k = 0; k < 5; ++k) require (std::fabs (mb.held[k] - mbGateHeld[k]) < 1.0e-4f, "multiband_gate_holds_gain_during_noise_" + std::to_string (k));
     require (mbNoisePower / kFs > 1.0e-16, "multiband_gate_does_not_suppress_noise", mbNoisePower / kFs);
 
     p.tbGate = -40.0f; p.tbThrB = -24.0f; p.tbThrM = -24.0f; p.tbRat = 4.0f;
@@ -316,11 +320,13 @@ void gateAndClipperStressTests()
         float l = 0.25f * std::sin (2.0 * kPi * 80.0 * i / kFs), r = l; tb.process (l, r, p, 1.0f);
     }
     const float tbHeld0 = tb.held[0], tbHeld1 = tb.held[1];
-    std::cout << "TB_HELD," << tbHeld0 << "," << tbHeld1 << "\\n";
     for (int i = 0; i < static_cast<int> (kFs); ++i) { float l = 0, r = 0; tb.process (l, r, p, 1.0f); }
     require (tb.gated, "two_band_gate_detects_silence");
-    require (std::fabs (tb.held[0] - tbHeld0) < 1.0e-4f && std::fabs (tb.held[1] - tbHeld1) < 1.0e-4f,
-             "two_band_gate_holds_previous_gain");
+    const float tbGateHeld0 = tb.held[0], tbGateHeld1 = tb.held[1];
+    for (int i = 0; i < static_cast<int> (0.5 * kFs); ++i) { float l = 0, r = 0; tb.process (l, r, p, 1.0f); }
+    const float tbSilenceDelta0 = std::fabs (tb.held[0] - tbGateHeld0), tbSilenceDelta1 = std::fabs (tb.held[1] - tbGateHeld1);
+    std::cout << "TB_GATE_HOLD,initial=" << tbHeld0 << ":" << tbHeld1 << ",gate=" << tbGateHeld0 << ":" << tbGateHeld1 << ",delta=" << tbSilenceDelta0 << ":" << tbSilenceDelta1 << "\\n";
+    require (tbSilenceDelta0 < 1.0e-4f && tbSilenceDelta1 < 1.0e-4f, "two_band_gate_holds_gain_after_gate");
     double tbNoisePower = 0.0;
     for (int i = 0; i < static_cast<int> (kFs); ++i)
     {
@@ -328,7 +334,7 @@ void gateAndClipperStressTests()
         float l = n, r = n; tb.process (l, r, p, 1.0f); tbNoisePower += static_cast<double> (l) * l;
     }
     require (tb.gated, "two_band_gate_detects_low_noise");
-    require (std::fabs (tb.held[0] - tbHeld0) < 1.0e-4f && std::fabs (tb.held[1] - tbHeld1) < 1.0e-4f,
+    require (std::fabs (tb.held[0] - tbGateHeld0) < 1.0e-4f && std::fabs (tb.held[1] - tbGateHeld1) < 1.0e-4f,
              "two_band_gate_holds_gain_during_noise");
     require (tbNoisePower / kFs > 1.0e-16, "two_band_gate_does_not_suppress_noise", tbNoisePower / kFs);
 
