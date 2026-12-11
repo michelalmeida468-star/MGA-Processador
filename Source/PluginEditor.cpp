@@ -16,9 +16,9 @@ struct JuceCanvas : opx::Canvas
     {
         static juce::Image image = []
         {
-            juce::MemoryBlock data;
-            juce::Base64::convertFromBase64 (data, juce::String (mga_logo::pngBase64));
-            juce::MemoryInputStream stream (data, false);
+            juce::MemoryOutputStream decoded;
+            juce::Base64::convertFromBase64 (decoded, juce::String (mga_logo::pngBase64));
+            juce::MemoryInputStream stream (decoded.getMemoryBlock(), false);
             juce::PNGImageFormat png;
             return png.decodeImage (stream);
         }();
