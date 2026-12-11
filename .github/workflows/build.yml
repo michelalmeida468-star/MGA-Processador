@@ -43,6 +43,16 @@ jobs:
           & $validator.FullName --strictness-level 5 --skip-gui-tests --timeout-ms 120000 $plugin.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Testar identificação VST3 em host JUCE
+        shell: pwsh
+        run: |
+          $plugin = Get-ChildItem -Path 'build-vst3' -Recurse -Directory -Filter '*.vst3' | Select-Object -First 1
+          if (-not $plugin) { throw 'Bundle VST3 nao encontrado para o teste de identidade.' }
+          $hostTest = Get-ChildItem -Path 'build-vst3' -Recurse -Filter 'MGA_Processador_VST3IdentityHostTest.exe' | Select-Object -First 1
+          if (-not $hostTest) { throw 'Executavel de teste de identidade VST3 nao encontrado.' }
+          & $hostTest.FullName $plugin.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Publicar artefato VST3
         uses: actions/upload-artifact@v4
         with:
@@ -66,6 +76,9 @@ jobs:
 
       - name: Executar testes automatizados DSP
         run: ctest --test-dir build-vst2 -C Release --output-on-failure
+
+      - name: Verificar identificacao VST2 pelo host de teste
+        run: ctest --test-dir build-vst2 -C Release -R MGA_Processador_VST2_HostIdentity --output-on-failure
 
       - name: Verificar DLL VST2
         shell: pwsh
