@@ -23,6 +23,7 @@ struct Canvas
     virtual int textWidth (const std::string& utf8, int size, bool bold) = 0;
     virtual void clip (int x, int y, int w, int h) = 0;
     virtual void unclip() = 0;
+    virtual void drawMGAEncoderLogo (int x, int y, int w, int h) = 0;
 };
 
 struct UiHost
@@ -386,26 +387,8 @@ private:
         using namespace ui;
         c.fillRect (0, meterBot, W, H - meterBot, bgContent);
         c.fillRect (0, meterBot, sideW, H - meterBot, bgSide);
-        // Identidade visual MGA Encoder: fundo violeta, ondas azuis, núcleo branco e sinal vermelho.
-        c.fillRect (14, tabY + 2, 30, 26, 0x382B83);
-        auto arc = [&] (int radius, int start, int end, Color color, int thickness)
-        {
-            std::vector<int> points;
-            for (int deg = start; deg <= end; deg += 12)
-            {
-                const float a = (float) deg * 3.14159265f / 180.0f;
-                points.push_back (29 + (int) std::lround (radius * std::cos (a)));
-                points.push_back (tabY + 15 + (int) std::lround (radius * std::sin (a)));
-            }
-            c.polyline (points, color, thickness);
-        };
-        arc (11, 125, 235, 0x66BCEB, 2);
-        arc (8, 125, 235, 0x66BCEB, 2);
-        arc (5, 125, 235, 0x66BCEB, 2);
-        c.circle (29, tabY + 15, 3, 0xFFFFFF, true);
-        c.circle (40, tabY + 24, 4, 0xFF4057, true);
-        c.text ("MGA", 50, tabY + 2, 90, 12, white, 12, true, 0);
-        c.text ("Processador", 50, tabY + 14, 96, 13, white, 10, false, 0);
+        c.drawMGAEncoderLogo (14, tabY + 1, 30, 28);
+        c.text ("MGA Processador", 50, tabY + 2, 105, 26, white, 12, true, 0);
         static const char* names[4] { "Parâmetros de Processamento", "Predefinições", "Configuração de E/S", "Sistema" };
         static const int wd[4] { 236, 130, 190, 90 };
         int px = 160;
