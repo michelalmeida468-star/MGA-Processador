@@ -117,21 +117,6 @@ double peakOf (const std::vector<float>& x, int start)
     return peak;
 }
 
-double phaseOf (const std::vector<float>& x, int start, int delay, double hz)
-{
-    double si = 0.0, co = 0.0;
-    int count = 0;
-    for (int i = start; i < kSamples; ++i)
-    {
-        const int source = i - delay;
-        if (source < 0) continue;
-        const double a = 2.0 * kPi * hz * source / kFs;
-        const double v = x[static_cast<size_t> (i)];
-        si += v * std::sin (a); co += v * std::cos (a); ++count;
-    }
-    return std::atan2 (co, si);
-}
-
 double toneThd (const std::vector<float>& x, int start, double hz)
 {
     const int count = kSamples - start;
