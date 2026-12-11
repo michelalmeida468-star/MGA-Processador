@@ -187,9 +187,9 @@ void structureSweepTests()
             for (int i = 0; i < n * 2; ++i)
             {
                 const float x = 0.08f * std::sin (2.0 * kPi * hz * i / rate);
-                float a[1] { x }, b[1] { x };
-                five.process (a, a, 1); two.process (b, b, 1);
-                if (i >= n) { power5 += (double) a[0] * a[0]; power2 += (double) b[0] * b[0]; }
+                float aL = x, aR = x, bL = x, bR = x;
+                five.process (&aL, &aR, 1); two.process (&bL, &bR, 1);
+                if (i >= n) { power5 += (double) aL * aL; power2 += (double) bL * bL; }
             }
             const double rms5 = std::sqrt (power5 / n), rms2 = std::sqrt (power2 / n);
             require (std::isfinite (rms5) && std::isfinite (rms2) && rms5 > 0 && rms2 > 0,
