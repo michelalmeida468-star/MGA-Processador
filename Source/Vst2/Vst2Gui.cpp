@@ -10,6 +10,7 @@
 #endif
 #include <windows.h>
 #include <windowsx.h>
+#include <cstring>
 #include <gdiplus.h>
 #include <objidl.h>
 #include <wincrypt.h>
