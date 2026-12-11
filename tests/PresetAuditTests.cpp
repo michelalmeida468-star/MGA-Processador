@@ -40,6 +40,9 @@ std::string familyOf (const std::string& n)
 {
     if (n.find ("Proteção") != std::string::npos || n.find ("Clássica 2 Bandas") != std::string::npos) return "Proteção/2 bandas";
     if (n.find ("Country") != std::string::npos) return "Country";
+    if (n.find ("Dance") != std::string::npos) return "Dance";
+    if (n.find ("Folk") != std::string::npos) return "Folk";
+    if (n == "Presença") return "Presença";
     if (n.find ("Gold") != std::string::npos) return "Gold";
     if (n.find ("Gregg") != std::string::npos) return "Gregg";
     if (n.find ("Jazz") != std::string::npos || n == "Instrumental") return "Jazz/Instrumental";
