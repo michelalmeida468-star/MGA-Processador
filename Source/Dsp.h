@@ -381,14 +381,22 @@ struct MultiBand   // compressor de 5 bandas: expansor descendente, gate, acopla
         const float bcT = ceilLin * dbToLin (-p.bClipDb);
         const float bcKnee = p.bClipMode == 1 ? 0.8f : (p.bClipMode == 2 ? 0.45f : 0.12f);
         const float hfT = p.hfLimDb < -0.05f ? dbToLin (p.hfLimDb) : 0.0f;
+        // Detector HF estéreo-linkado: mede o maior pico dos dois canais uma única vez
+        // por amostra. Evita que o resultado dependa da ordem L/R do loop de recomposição.
+        float hfGain = 1.0f;
+        if (hfT > 0.0f)
+        {
+            const float hfPeak = std::max (std::fabs (b[0][4] * g[4]), std::fabs (b[1][4] * g[4]));
+            hfEnv = hfPeak > hfEnv ? hfPeak : hfPeak + (hfEnv - hfPeak) * hfRel;
+            if (hfEnv > hfT) hfGain = hfT / hfEnv;
+        }
+
         float out[2];
         for (int c = 0; c < 2; ++c)
         {
             float y0 = b[c][0] * g[0], y1 = b[c][1] * g[1], y2 = b[c][2] * g[2], y3 = b[c][3] * g[3], y4 = b[c][4] * g[4];
             if (p.bClipMode > 0) y0 = shapedClip (y0, bcT, bcKnee);                          // clipper de graves embutido
-            if (hfT > 0.0f)                                                                    // limitador de HF (banda 5)
-            { const float a = std::fabs (y4); hfEnv = a > hfEnv ? a : a + (hfEnv - a) * hfRel; if (hfEnv > hfT) y4 *= hfT / hfEnv; }
-            y0 = comp[c][2].ap (comp[c][1].ap (comp[c][0].ap (y0)));
+            y4 *= hfGain;
             y1 = comp[c][4].ap (comp[c][3].ap (y1));
             y2 = comp[c][5].ap (y2);
             out[c] = y0 + y1 + y2 + y3 + y4;
