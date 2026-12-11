@@ -24,7 +24,7 @@ struct Metrics
     std::string name, family, signal;
     double inputRms = 0, outputRms = 0, gainDb = 0;
     double inputPeak = 0, outputPeak = 0, crestDb = 0, correlation = 0, thd = 0;
-    double familyDeltaDb = 0;
+    double familyDeltaDb = 0, deltaVsDefaultDb = 0;
 };
 
 void require (bool ok, const std::string& test, double value = 0.0)
@@ -228,17 +228,23 @@ void writeAudit()
         std::sort (v.begin(), v.end());
         medians[entry.first] = v[v.size() / 2];
     }
-    for (auto& m : all) m.familyDeltaDb = m.gainDb - medians[{m.family, m.signal}];
+    std::map<std::string, double> defaultGain;
+    for (const auto& m : all) if (m.index == 0) defaultGain[m.signal] = m.gainDb;
+    for (auto& m : all)
+    {
+        m.familyDeltaDb = m.gainDb - medians[{m.family, m.signal}];
+        m.deltaVsDefaultDb = m.gainDb - defaultGain[m.signal];
+    }
 
     std::ofstream csv ("preset-audit.csv", std::ios::binary);
     require (csv.good(), "open_preset_audit_csv");
-    csv << "preset_index,preset_name,family,signal,input_rms,output_rms,gain_db,input_peak,output_peak,crest_db,correlation,tone_thd_percent,delta_vs_family_median_db\n";
+    csv << "preset_index,preset_name,family,signal,input_rms,output_rms,gain_db,input_peak,output_peak,crest_db,correlation,tone_thd_percent,delta_vs_default_db,delta_vs_family_median_db\n";
     csv << std::setprecision (10);
     for (const auto& m : all)
         csv << (m.index + 1) << "," << m.name << "," << m.family << "," << m.signal << ","
             << m.inputRms << "," << m.outputRms << "," << m.gainDb << ","
             << m.inputPeak << "," << m.outputPeak << "," << m.crestDb << ","
-            << m.correlation << "," << (m.thd * 100.0) << "," << m.familyDeltaDb << "\n";
+            << m.correlation << "," << (m.thd * 100.0) << "," << m.deltaVsDefaultDb << "," << m.familyDeltaDb << "\n";
     require (csv.good(), "write_preset_audit_csv");
 
     std::cout << "PRESETS," << ps.size() << "\n";
