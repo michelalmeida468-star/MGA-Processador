@@ -540,17 +540,19 @@ struct Limiter   // limitador look-ahead com estimativa true-peak 4x por FIR sin
         float lo[2], hi[2];
         xo[0].process (xl, lo[0], hi[0]);
         xo[1].process (xr, lo[1], hi[1]);
-        if (mx)
+        if (mx && ! useTp)
         {
-            // With True Peak enabled, both crossover branches must share one gain.
-            // Different low/high gains reshape phase and can create inter-sample overshoot
-            // after the detector has already measured the undivided input.
-            const float gl = useTp ? env : std::min (env, envLo);
+            // MX uses independent low/high envelope behavior only in sample-peak mode.
+            // In True Peak mode, use the wideband delayed signal: the detector and gain
+            // then act on the exact waveform presented to the output, avoiding
+            // inter-sample overshoot introduced by crossover recombination.
+            const float gl = std::min (env, envLo);
             l = env * hi[0] + gl * lo[0];
             r = env * hi[1] + gl * lo[1];
         }
         else
         {
+            // True Peak safety takes priority over MX split-band release behavior.
             l = env * xl;
             r = env * xr;
         }
