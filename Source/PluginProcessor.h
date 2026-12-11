@@ -1,6 +1,6 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
-#include "Dsp.h"
+#include "ParamTable.h"
 
 class OptiProcessor : public juce::AudioProcessor
 {
@@ -16,13 +16,13 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "OptiPCx"; }
+    const juce::String getName() const override { return "MGA Processador"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
     int getNumPrograms() override;
-    int getCurrentProgram() override { return currentPreset; }
+    int getCurrentProgram() override { return currentPreset.load (std::memory_order_relaxed); }
     void setCurrentProgram (int index) override;
     const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
@@ -37,8 +37,12 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    opx::Params readParams() const;
-    int currentPreset = 0;
+    opx::Params readParams (std::vector<float>& values) const;
+    std::vector<float> cachedParamValues;
+    std::vector<std::atomic<float>*> rawParameterValues;
+    std::atomic<bool> haveCachedParams { false };
+    std::atomic<bool> presetUpdateInProgress { false };
+    std::atomic<int> currentPreset { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptiProcessor)
 };

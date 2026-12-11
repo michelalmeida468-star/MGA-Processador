@@ -1,13 +1,17 @@
-OptiPCx Studio - Aviso de licencas
+MGA Processador — avisos de licença e componentes de terceiros
+Atualizado em 11/12/2026
 
-Este programa e um projeto independente. Nao e produto da Orban, nao usa codigo da Orban, e nao e afiliado a ela.
-"Orban" e "OPTIMOD" sao marcas registradas de seus respectivos donos.
+LICENÇA DO PROJETO
+O código-fonte deste projeto é disponibilizado sob GNU Affero General Public License, versão 3 (AGPL-3.0-only). O texto integral está no arquivo LICENSE.
 
-Componentes de terceiros:
- - JUCE (https://juce.com) - licenca AGPLv3 (ou comercial). Ao distribuir este programa, o codigo-fonte correspondente deve ser disponibilizado sob a AGPLv3.
- - LAME (MP3) - licenca LGPL.
- - FDK-AAC (AAC / HE-AAC) - licenca do Fraunhofer FDK AAC Codec; verifique as condicoes antes de distribuir.
- - libvorbis / libogg (Ogg Vorbis) - licenca BSD, incluidas no JUCE.
+JUCE
+A integração VST3 usa o framework JUCE 8.0.4, obtido durante a compilação por CMake FetchContent. JUCE é disponibilizado sob AGPLv3 ou licença comercial. A distribuição com a licença AGPL exige o cumprimento dos termos da AGPL para o trabalho coberto, inclusive disponibilização do código-fonte correspondente e preservação dos avisos aplicáveis. Uma licença comercial JUCE deve ser obtida e cumprida separadamente quando essa for a opção escolhida.
 
-O programa e fornecido "como esta", sem garantia. O envio de transmissoes pode exigir licencas de radiodifusao, de direitos autorais e
-de direitos conexos na sua regiao; a responsabilidade e do usuario.
+VST2 / STEINBERG
+O wrapper em Source/Vst2 declara a ABI VST 2.x no próprio projeto; o SDK oficial da Steinberg não está incluído. “VST” é marca registrada da Steinberg Media Technologies GmbH. A disponibilidade do código do wrapper não concede licença sobre marcas ou tecnologias de terceiros. Antes de distribuir binários VST2, verifique as condições e permissões aplicáveis da Steinberg.
+
+OUTROS COMPONENTES
+O projeto preparado não integra LAME, FDK-AAC, libogg ou libvorbis. Não se aplicam a esta versão os avisos desses componentes que constavam no antigo projeto OptiPCx Studio.
+
+GARANTIA
+O software é fornecido “no estado em que se encontra”, sem garantia, na máxima extensão permitida pela legislação aplicável. Consulte LICENSE para os termos legais completos.

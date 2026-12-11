@@ -1,4 +1,4 @@
-name: Build
+name: MGA Processador - Build e testes
 
 on:
   push:
@@ -6,39 +6,47 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  # VST2 de 64 bits (sem JUCE) - o que o OBS e a maioria dos programas usam
-  vst2-win64:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cmake -B build -A x64 -DOPTIPCX_BUILD_VST3=OFF
-      - run: cmake --build build --config Release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OptiPCx-VST2-64bit
-          path: build/vst2/**
-
-  # VST2 de 32 bits (sem JUCE) - so para programas antigos de 32 bits
-  vst2-win32:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cmake -B build32 -A Win32 -DOPTIPCX_BUILD_VST3=OFF
-      - run: cmake --build build32 --config Release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OptiPCx-VST2-32bit
-          path: build32/vst2/**
-
-  # VST3 (usa JUCE) - independente dos outros: se falhar, os VST2 continuam sendo gerados
   vst3-win64:
+    name: VST3 64-bit + testes
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -B buildvst3 -A x64 -DOPTIPCX_BUILD_VST2=OFF
-      - run: cmake --build buildvst3 --config Release --parallel
-      - uses: actions/upload-artifact@v4
+
+      - name: Configurar CMake x64
+        run: cmake -S . -B build-vst3 -A x64 -DMGA_PROCESSADOR_BUILD_VST2=OFF -DMGA_PROCESSADOR_BUILD_VST3=ON -DMGA_PROCESSADOR_BUILD_TESTS=ON
+
+      - name: Compilar VST3 e testes DSP
+        run: cmake --build build-vst3 --config Release --parallel 2
+
+      - name: Executar testes automatizados DSP
+        run: ctest --test-dir build-vst3 -C Release --output-on-failure
+
+      - name: Baixar pluginval
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri 'https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip' -OutFile pluginval.zip
+          Expand-Archive -Path pluginval.zip -DestinationPath pluginval -Force
+
+      - name: Validar plugin VST3
+        shell: pwsh
+        run: |
+          $plugin = Get-ChildItem -Path 'build-vst3' -Recurse -Filter '*.vst3' | Select-Object -First 1
+          if (-not $plugin) { throw 'Artefato VST3 nao encontrado.' }
+          $validator = Get-ChildItem -Path 'pluginval' -Recurse -Filter 'pluginval.exe' | Select-Object -First 1
+          if (-not $validator) { throw 'pluginval.exe nao encontrado.' }
+          & $validator.FullName --strictness-level 5 --skip-gui-tests --timeout-ms 120000 $plugin.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publicar artefato VST3
+        uses: actions/upload-artifact@v4
         with:
-          name: OptiPCx-VST3-64bit
-          path: buildvst3/OptiPCx_artefacts/**/VST3/**
+          name: MGA-Processador-VST3-Windows-x64
+          path: build-vst3/MGA_Processador_artefacts/Release/VST3/*.vst3
+          if-no-files-found: error
+          retention-days: 30

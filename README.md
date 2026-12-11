@@ -1,67 +1,73 @@
-# OptiPCx Studio
+# MGA Processador
 
-Programa **instalável para Windows** que processa áudio ao vivo e transmite pela internet. A ideia de processamento é inspirada em
-processadores de rádio FM/HD de alta qualidade; a interface e o código são próprios e independentes.
+Plugin de processamento de áudio para radiodifusão e streaming, com formatos **VST3** e **VST2 (DLL)**. Projeto independente, em estágio experimental (v0.1).
 
-## O que ele faz
+> Não é afiliado à Orban e não contém código ou algoritmos proprietários da Orban. “Orban” e “OPTIMOD” são marcas de seus respectivos titulares.
 
-- **Duas cadeias de processamento independentes:** **FM/HD1** e **HD2**, cada uma com seu preset, parâmetros e fonte de áudio.
-- **Seis estruturas por cadeia:** Cinco bandas, Cinco bandas de baixa latência, Cinco bandas de latência ultrabaixa, Duas bandas, Cinco bandas MX e Duas bandas MX.
-- **AGC inteligente de duas bandas** com janela de controle e acoplamento mestre/graves; três estilos de realce estéreo; EQ avançado, realce de agudos, modo fala, bandmix, clipper de graves.
-- **Limitador MX** e limitador **true-peak** (sobreamostragem 4x); controle de loudness **ITU-R BS.1770-4** em cada saída.
-- **Atraso de diversidade** (até 12 s) separado para o áudio FM, HD1 e HD2.
-- **Via FM:** pré-ênfase (50/75 µs), limitador, gerador **MPX estéreo** (piloto 19 kHz, L-R 38 kHz), controle de potência **ITU-R BS.412** e gerador **RDS** (PS estático ou rolando, RadioText, PI, PTY, TP, TA, M/S).
-- **Encoder de áudio embutido** com envio para **Icecast 2, Icecast legado e SHOUTcast v1**: MP3 (LAME), AAC/HE-AAC (FDK-AAC) e Ogg Vorbis, com reconexão automática e gravação de cópia em arquivo. Duas transmissões simultâneas, cada uma com a fonte que você escolher.
-- 63 predefinições de fábrica em português; tela de processamento com medidores, osciloscópio e analisador de espectro.
-- Roteamento de entradas e saídas, player de arquivo para testes, configurações salvas automaticamente.
+## Recursos
 
-## Instalação (usuário final)
+- AGC de duas bandas e estruturas de processamento de duas ou cinco bandas.
+- Compressor multibanda com expansor, gate, drive, joelho suave, acoplamento entre bandas e modo paralelo.
+- Modo fala, Bandmix, equalização, realce dinâmico de agudos e reforço de graves.
+- Realce estéreo, rotador de fase e passa-altas de entrada.
+- Clipper de graves, limitador de HF, PreCode e limitadores de loudness/true-peak.
+- 63 predefinições em português.
+- Interface compartilhada pelos formatos VST2 e VST3.
 
-Baixe o `OptiPCxStudio-Setup-0.1.0.exe` (veja "Como obter o instalador" abaixo), dê duplo clique, escolha a pasta de instalação
-(padrão `C:\Program Files\OptiPCx Studio`), atalhos e conclua. O desinstalador fica no menu Iniciar e em *Configurações → Aplicativos*.
+## Status e uso em emissoras
 
-## Como usar
+**Experimental.** O código requer validação em hosts Windows, testes auditivos e avaliação prolongada antes de uso contínuo em uma emissora. As descrições de recursos não substituem medições de conformidade, ensaios de estabilidade ou avaliação técnica do sinal no sistema de transmissão.
 
-1. **Áudio e roteamento:** escolha o dispositivo (WASAPI ou "Windows Audio (Exclusive Mode)"). Para entrada do que toca no computador use um cabo virtual (por exemplo, VB-Cable) ou uma placa com loopback.
-2. **Painel:** escolha a fonte de cada cadeia (Entrada 1, Entrada 2 ou arquivo de teste) e veja os medidores.
-3. **Cadeia A / B:** escolha a estrutura, uma predefinição na aba *Predefinições* e ajuste os parâmetros.
-4. **Encoder / Streaming:** preencha servidor, porta, mountpoint e senha de fonte, escolha codec e bitrate e clique em **Conectar**.
-5. **MPX, RDS e atraso:** para MPX abra a placa a **192 kHz** (o MPX precisa de pelo menos 128 kHz) e envie a saída "MPX" para um canal.
+## VST2
 
-## Limitações desta versão
+O wrapper VST2 está em `Source/Vst2/`, usa ABI declarada no próprio projeto e não inclui o SDK da Steinberg. “VST” é marca registrada da Steinberg. A distribuição pública de binários VST2 pode estar sujeita a condições de licenciamento específicas; verifique-as antes de distribuir.
 
-- **Não inclui:** µMPX (MPX por IP), UECP/IP do RDS, SHOUTcast v2, transmissão por TLS (https) e driver ASIO (use WASAPI).
-- O som **não é idêntico** ao de nenhum equipamento: os algoritmos são próprios, afinados a partir de descrições públicas. Ajuste por ouvido.
-- A ponte do controle BS.412 é uma implementação própria (integração de ~10 s, referência de ±19 kHz): confirme a conformidade com um medidor de MPX antes de usar em transmissão.
-- O MP3 e o AAC só estão presentes se as bibliotecas forem instaladas na compilação (o CI tenta via vcpkg). Ogg Vorbis sempre está disponível.
-- AAC (FDK-AAC) tem licença própria: confira antes de distribuir binários.
+## Compilar
 
-## Como obter o instalador (GitHub)
+Requisitos: CMake 3.22 ou superior e compilador C++17. A compilação VST3 baixa JUCE 8.0.4 automaticamente por meio de `FetchContent`.
 
-1. Crie um repositório no GitHub e envie o conteúdo desta pasta (mantendo `CMakeLists.txt` na raiz e a pasta `.github`).
-2. Aba **Actions** → execução do workflow *Build* → seção **Artifacts**:
-   - `OptiPCxStudio-Instalador`: o instalador `.exe`;
-   - `OptiPCxStudio-Portatil`: o programa sem instalação.
-3. O job `core-tests` roda os testes do núcleo (RDS, MPX, BS.412, reamostrador, atraso, protocolos, cadeias).
+### VST3 e testes DSP
 
-## Compilar localmente
-
-```
-cmake -B build -A x64 -DOPTIPCX_BUILD_TESTS=ON
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMGA_PROCESSADOR_BUILD_TESTS=ON
 cmake --build build --config Release
-ctest --test-dir build -C Release        # testes do núcleo
+ctest --test-dir build -C Release --output-on-failure
 ```
-Instalador: instale o Inno Setup 6, copie o `.exe` para `stage\` e compile `installer\OptiPCxStudio.iss`.
+
+Saída VST3: `build/MGA_Processador_artefacts/Release/VST3/MGA Processador.vst3`.
+
+### Apenas VST2
+
+```bash
+cmake -S . -B build-vst2 -DMGA_PROCESSADOR_BUILD_VST3=OFF -DMGA_PROCESSADOR_BUILD_VST2=ON
+cmake --build build-vst2 --config Release
+```
+
+No Windows, a DLL é gerada em `build-vst2/vst2/`.
+
+## Testes e integração contínua
+
+A suíte `MGA_Processador_DSP_Smoke` verifica os 63 presets, os limites dos parâmetros e o processamento em 44,1, 48 e 96 kHz, com diferentes tamanhos de bloco. O workflow do GitHub Actions compila o VST3 x64 no Windows, executa CTest e tenta validar o plugin com `pluginval` em strictness 5. O status real de cada execução deve ser consultado na aba **Actions**; a existência do workflow não significa que a validação já passou.
 
 ## Estrutura
 
 ```
-core/   motor de DSP, cadeias, MPX/RDS/BS.412, atraso, reamostrador, protocolos e interface dos encoders (sem JUCE, testado)
-app/    aplicativo JUCE: dispositivo de áudio, roteamento, streaming, telas
-tests/  testes do núcleo
-installer/  script do instalador (Inno Setup)
+Source/Dsp.h              motor de processamento DSP
+Source/ParamTable.h       parâmetros e predefinições
+Source/PluginProcessor.*  integração VST3 com JUCE
+Source/PluginEditor.*     editor do plugin
+Source/Vst2/              wrapper VST2
+tests/                    testes automatizados do DSP
+.github/workflows/        compilação e validação contínuas
 ```
+
+## Limitações conhecidas
+
+- Crossovers Linkwitz-Riley de fase mínima; sem opção de fase linear.
+- O modo “MX-style” é uma aproximação simples, não um modelo psicoacústico.
+- Não há loudness integrado (gated) nem suporte a mono; o processamento atual é estéreo.
+- A latência e o comportamento devem ser conferidos no host e no fluxo de áudio reais.
 
 ## Licença
 
-Usa o framework JUCE (AGPLv3 ou comercial); ao distribuir o programa, publique o código-fonte sob AGPLv3. Veja `AVISO-LICENCAS.txt`.
+O código deste projeto é disponibilizado sob **GNU Affero General Public License, versão 3 (AGPL-3.0-only)**. Consulte o arquivo `LICENSE` para o texto integral e `AVISO-LICENCAS.txt` para os avisos de terceiros. JUCE também oferece uma licença comercial; quem optar por ela deve cumprir os termos comerciais aplicáveis. A licença de componentes de terceiros não é alterada por este aviso.

@@ -1,0 +1,9 @@
+build/
+build-*/
+cmake-build-*/
+*.user
+*.suo
+*.vst3/
+*.dll
+*.so
+*.dylib
