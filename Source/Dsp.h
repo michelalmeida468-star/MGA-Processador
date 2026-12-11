@@ -379,7 +379,7 @@ struct MultiBand   // compressor de 5 bandas: expansor descendente, gate, acopla
             g[k] = gs[k]; grMeter[k] += (-gr[k] - grMeter[k]) * 0.0005f;
         }
         const float bcT = ceilLin * dbToLin (-p.bClipDb);
-        const float bcKnee = p.bClipMode == 1 ? 0.8f : (p.bClipMode == 2 ? 0.45f : 0.12f);
+        const float bcKnee = p.bClipMode == 1 ? 0.8f : (p.bClipMode == 2 ? 0.45f : 0.02f); // modo duro: joelho de 2%
         const float hfT = p.hfLimDb < -0.05f ? dbToLin (p.hfLimDb) : 0.0f;
         // Detector HF estéreo-linkado: mede o maior pico dos dois canais uma única vez
         // por amostra. Evita que o resultado dependa da ordem L/R do loop de recomposição.
