@@ -18,7 +18,7 @@ namespace gui
 {
 namespace
 {
-const char* kClass = "OptiPCxEditorWnd";
+const char* kClass = "MGAProcessadorEditorWnd";
 
 std::wstring widen (const std::string& s)
 {
@@ -151,7 +151,7 @@ void* open (opx::UiHost* host, void* parent)
         RegisterClassExA (&wc); registered = true;
     }
     auto* w = new Win(); w->host = host; w->ui.reset (new opx::TrioUi (*host));
-    CreateWindowExA (0, kClass, "OptiPCx", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, width(), height(), (HWND) parent, nullptr, moduleHandle(), w);
+    CreateWindowExA (0, kClass, "MGA Processador", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, width(), height(), (HWND) parent, nullptr, moduleHandle(), w);
     if (! w->hwnd) { delete w; return nullptr; }
     return w;
 }
