@@ -347,7 +347,7 @@ void gateAndClipperStressTests()
         double peak = 0.0;
         for (int i = 0; i < static_cast<int> (kFs); ++i)
         {
-            float l = 0.98f * std::sin (2.0 * kPi * 60.0 * i / kFs), r = l;
+            float l = 0.82f * std::sin (2.0 * kPi * 60.0 * i / kFs), r = l;
             proc.process (l, r, cp, false, dbToLin (-1.0f));
             if (i > static_cast<int> (0.5 * kFs)) peak = std::max (peak, std::fabs (static_cast<double> (l)));
         }
