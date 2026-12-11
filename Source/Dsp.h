@@ -542,7 +542,10 @@ struct Limiter   // limitador look-ahead com estimativa true-peak 4x por FIR sin
         xo[1].process (xr, lo[1], hi[1]);
         if (mx)
         {
-            const float gl = std::min (env, envLo);
+            // With True Peak enabled, both crossover branches must share one gain.
+            // Different low/high gains reshape phase and can create inter-sample overshoot
+            // after the detector has already measured the undivided input.
+            const float gl = useTp ? env : std::min (env, envLo);
             l = env * hi[0] + gl * lo[0];
             r = env * hi[1] + gl * lo[1];
         }
