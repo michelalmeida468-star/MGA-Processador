@@ -50,3 +50,34 @@ jobs:
           path: build-vst3/MGA_Processador_artefacts/Release/VST3/*.vst3
           if-no-files-found: error
           retention-days: 30
+
+  vst2-win64:
+    name: VST2 DLL 64-bit + testes
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar CMake x64
+        run: cmake -S . -B build-vst2 -A x64 -DMGA_PROCESSADOR_BUILD_VST2=ON -DMGA_PROCESSADOR_BUILD_VST3=OFF -DMGA_PROCESSADOR_BUILD_TESTS=ON
+
+      - name: Compilar DLL VST2 e testes DSP
+        run: cmake --build build-vst2 --config Release --parallel 2
+
+      - name: Executar testes automatizados DSP
+        run: ctest --test-dir build-vst2 -C Release --output-on-failure
+
+      - name: Verificar DLL VST2
+        shell: pwsh
+        run: |
+          $plugin = Get-ChildItem -Path 'build-vst2/vst2' -Recurse -Filter '*.dll' | Select-Object -First 1
+          if (-not $plugin) { throw 'Artefato DLL VST2 nao encontrado.' }
+          Write-Host "VST2 encontrado: $($plugin.FullName)"
+
+      - name: Publicar artefato VST2
+        uses: actions/upload-artifact@v4
+        with:
+          name: MGA-Processador-VST2-Windows-x64
+          path: build-vst2/vst2/*.dll
+          if-no-files-found: error
+          retention-days: 30
