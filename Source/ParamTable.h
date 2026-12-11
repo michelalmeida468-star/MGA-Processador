@@ -226,7 +226,10 @@ inline const std::vector<Preset>& presets()
         five ("Country Médio", "Grave suave, agudo macio e presença para a voz se destacar.", 7, -12, 130, 3.2f, 0, 1.5f, 1.0f, -0.5f, false, 1, 0.3f, 0);
         five ("Country Leve", "Mais leve e aberto que o Country Médio.", 5, -14, 170, 2.6f, 0, 1.0f, 0.8f, -0.5f, false, 1, 0.3f, 0);
         five ("Dance Energy", "Preserva o punch dos bumbos (cliques), brilho alto e grave duro.", 8, -9, 80, 4.5f, 1, 2.5f, 1.0f, 1.5f, true, 1, 0.4f, 3);
-        five ("Folk Tradicional", "Processamento sutil para gravações recentes.", 5, -14, 160, 2.6f, 0, 1.0f, 0.5f, -0.5f, false, 0, 0, 0);
+        five ("Folk Tradicional", "Processamento discreto para gravações recentes: AGC moderado, pouca compensação e loudness limitado.", 5, -18, 180, 2.2f, 0, 0.5f, 0.3f, -0.5f, false, 0, 0, 0);
+        S (r.back().v, "agc_thr", -26); S (r.back().v, "agc_rng", 8); S (r.back().v, "agc_ratio", 2.0f); S (r.back().v, "agc_mk", 3);
+        S (r.back().v, "agc_atk", 500); S (r.back().v, "agc_rel", 4000); S (r.back().v, "agc_batk", 500); S (r.back().v, "agc_brel", 5000);
+        S (r.back().v, "ld_rng", 4); all5 (r.back().v, "mb_rat", 2.2f);
         five ("Gold Aberto", "Relaxado e limpo, menos sensível à fonte; bom para oldies de 1954 a 1979.", 5, -13, 180, 2.8f, 0, 1.0f, 0.5f, -1.0f, false, 0, 0, 0);
         five ("Gold Pesado", "Mais denso, sabor 'Top-40 clássico' (anos 60 e 70).", 8, -11, 100, 4.0f, 0, 2.0f, 1.5f, -0.5f, false, 0, 0, 1);
         five ("Gold Pesado + Grave", "Reforça o grave em torno de 60 Hz para gravações com pouco grave. Cuidado com ruído de baixa frequência.", 8, -11, 100, 4.0f, 0, 5.0f, 1.5f, -0.5f, false, 0, 0, 2);
@@ -271,7 +274,9 @@ inline const std::vector<Preset>& presets()
         five ("Uso Geral Pesado", "Mais denso e alto que o Médio; bom quando o ouvinte tem ruído de fundo.", 7, -12, 75, 4.2f, 0, 1.5f, 1.0f, 0.0f, false, 0, 0, 1);
         five ("Música Média", "Música variada com densidade média e estéreo levemente realçado.", 7, -13, 110, 3.6f, 0, 1.5f, 0.8f, 0.5f, false, 1, 0.3f, 0);
         five ("Música Pesada", "Música densa e alta, brilho e punch.", 7.5f, -10, 80, 4.4f, 0, 2.0f, 1.0f, 0.5f, true, 1, 0.3f, 1);
-        five ("Belas Artes", "Clássica e ópera: release lento, razão baixa, EQ plano. Muito transparente.", 5, -18, 220, 2.2f, 0, 0.0f, 0.0f, 0.0f, false, 0, 0, 0);
+        five ("Belas Artes", "Clássica e ópera: preserva a dinâmica original, sem AGC nem normalização de loudness; EQ plano e limitador apenas para segurança de pico.", 3.5f, -18, 240, 1.5f, 0, 0.0f, 0.0f, 0.0f, false, 0, 0, 0);
+        S (r.back().v, "agc_on", 0); S (r.back().v, "ld_on", 0); S (r.back().v, "bs_on", 0);
+        all5 (r.back().v, "mb_rat", 1.5f); S (r.back().v, "mb_gate", -70);
         five ("Presença", "Realça os médios-altos para fontes escuras e abafadas; Menos-Mais alto.", 9, -11, 95, 4.4f, 0, 1.0f, 3.0f, 1.0f, true, 0, 0, 1);
         add ("Notícias (gate alto)", "Como Notícias/Talk, com limiares de gate mais altos. Abaixo deles, mantém as reduções de ganho anteriores; não corta nem remove o ruído de fundo.", [&] (KV& k)
             { S (k, "less_more", 7); S (k, "ld_tgt", -14); S (k, "hpf_hz", 80); S (k, "mb_relscale", 40); all5 (k, "mb_rat", 4.0f); S (k, "mb_gate", -42); S (k, "agc_gate", -42);
@@ -303,7 +308,10 @@ inline const std::vector<Preset>& presets()
         five ("Pagode / Samba", "Percussão nítida e voz presente, densidade média, estéreo aberto.", 7, -11, 120, 3.4f, 0, 2.0f, 1.0f, 0.5f, false, 1, 0.3f, 0);
         five ("Gospel / Louvor", "Voz coletiva e teclados com corpo; agudo macio, densidade média.", 7, -11, 130, 3.4f, 0, 1.5f, 1.5f, 0.0f, false, 1, 0.3f, 0);
         five ("Forró / Baião", "Sanfona e zabumba com brilho e punch no grave.", 7.5f, -10, 110, 3.8f, 0, 2.0f, 1.5f, 1.0f, true, 1, 0.2f, 1);
-        five ("MPB / Bossa Nova", "Muito natural: release longo e EQ discreto para instrumentos acústicos.", 5.5f, -14, 170, 2.8f, 0, 0.5f, 0.5f, 0.0f, false, 1, 0.2f, 0);
+        five ("MPB / Bossa Nova", "Som natural para instrumentos acústicos: AGC suave, release longo, EQ discreto e controle de loudness moderado.", 4.5f, -18, 180, 2.0f, 0, 0.5f, 0.5f, 0.0f, false, 1, 0.2f, 0);
+        S (r.back().v, "agc_thr", -26); S (r.back().v, "agc_rng", 7); S (r.back().v, "agc_ratio", 2.0f); S (r.back().v, "agc_mk", 3);
+        S (r.back().v, "agc_atk", 350); S (r.back().v, "agc_rel", 4500); S (r.back().v, "agc_batk", 450); S (r.back().v, "agc_brel", 5000);
+        S (r.back().v, "ld_rng", 4); all5 (r.back().v, "mb_rat", 2.0f);
         five ("Pop Nacional", "Denso, brilhante e alto, estéreo realçado.", 8, -8, 100, 4.2f, 1, 2.5f, 1.5f, 1.0f, true, 1, 0.4f, 1);
         five ("Rock Nacional", "Guitarras com presença e bateria com punch.", 7.5f, -9, 100, 4.0f, 0, 2.0f, 1.5f, 0.5f, false, 0, 0, 1);
 
