@@ -249,7 +249,7 @@ inline const std::vector<Preset>& presets()
         add ("Notícias / Talk", "Release rápido e distorção controlada: corrige fontes ruins (telefone, externas) com som uniforme e inteligível.", [&] (KV& k)
             { S (k, "less_more", 7); S (k, "ld_tgt", -14); S (k, "hpf_hz", 80); S (k, "mb_relscale", 40); all5 (k, "mb_rat", 4.0f); S (k, "sp_mode", 0); S (k, "dj_bass", 0);
               S (k, "eq2_f", 250); S (k, "eq2_g", -1.5f); S (k, "eq3_f", 3000); S (k, "eq3_g", 2.0f); S (k, "agc_atk", 100); S (k, "agc_rel", 1500); S (k, "st_mode", 0); S (k, "lim_mode", 0); });
-        add ("Esportes", "Como Notícias/Talk, mas com AGC mais lento e gate mais alto: não levanta o ruído da torcida.", [&] (KV& k)
+        add ("Esportes", "Como Notícias/Talk, com AGC mais lento e limiares de gate mais altos. Abaixo desses limiares, o DSP mantém os ganhos anteriores; não é um supressor de ruído.", [&] (KV& k)
             { S (k, "less_more", 7); S (k, "ld_tgt", -14); S (k, "hpf_hz", 70); S (k, "mb_relscale", 45); all5 (k, "mb_rat", 3.6f); S (k, "agc_rel", 4000); S (k, "agc_gate", -45); S (k, "mb_gate", -50);
               S (k, "eq3_f", 3000); S (k, "eq3_g", 1.5f); S (k, "lim_mode", 0); });
         add ("Podcast / Voz online", "Voz limpa para internet: passa-altas em 80 Hz, presença, release rápido e -16 LUFS.", [&] (KV& k)
@@ -273,7 +273,7 @@ inline const std::vector<Preset>& presets()
         five ("Música Pesada", "Música densa e alta, brilho e punch.", 7.5f, -10, 80, 4.4f, 0, 2.0f, 1.0f, 0.5f, true, 1, 0.3f, 1);
         five ("Belas Artes", "Clássica e ópera: release lento, razão baixa, EQ plano. Muito transparente.", 5, -18, 220, 2.2f, 0, 0.0f, 0.0f, 0.0f, false, 0, 0, 0);
         five ("Presença", "Realça os médios-altos para fontes escuras e abafadas; Menos-Mais alto.", 9, -11, 95, 4.4f, 0, 1.0f, 3.0f, 1.0f, true, 0, 0, 1);
-        add ("Notícias (gate alto)", "Como Notícias/Talk, mas com gate bem mais alto: não levanta ruído de fundo e telefone fica inteligível.", [&] (KV& k)
+        add ("Notícias (gate alto)", "Como Notícias/Talk, com limiares de gate mais altos. Abaixo deles, mantém as reduções de ganho anteriores; não corta nem remove o ruído de fundo.", [&] (KV& k)
             { S (k, "less_more", 7); S (k, "ld_tgt", -14); S (k, "hpf_hz", 80); S (k, "mb_relscale", 40); all5 (k, "mb_rat", 4.0f); S (k, "mb_gate", -42); S (k, "agc_gate", -42);
               S (k, "dj_bass", 3); S (k, "eq3_f", 3000); S (k, "eq3_g", 2.0f); S (k, "agc_atk", 100); S (k, "st_mode", 0); S (k, "lim_mode", 0); });
         five ("Rock Médio + Médios", "Rock médio com reforço em 250 Hz para corpo de guitarras e voz.", 7, -11, 100, 3.8f, 0, 2.0f, 1.5f, 0.5f, false, 1, 0.3f, 1);
@@ -314,11 +314,11 @@ inline const std::vector<Preset>& presets()
         add ("Locução de Rádio Web", "Voz de locutor: passa-altas em 90 Hz, presença e release rápido; sem realce estéreo.", [&] (KV& k)
             { S (k, "less_more", 7); S (k, "ld_tgt", -15); S (k, "hpf_hz", 90); S (k, "sp_mode", 2); S (k, "mb_relscale", 45); all5 (k, "mb_rat", 4.0f); S (k, "dj_bass", 2);
               S (k, "eq2_f", 220); S (k, "eq2_g", -1.0f); S (k, "eq3_f", 3200); S (k, "eq3_g", 2.5f); S (k, "st_mode", 0); S (k, "lim_mode", 0); });
-        add ("Masterização Suave (sem AGC)", "Compressão paralela e suave de 5 bandas, sem AGC e sem controle de loudness.", [&] (KV& k)
-            { S (k, "agc_on", 0); S (k, "mb_par", 1); all5 (k, "mb_rat", 2.0f); S (k, "mb_knee", 12); S (k, "mb_c54", 6); S (k, "ld_on", 0); S (k, "bs_on", 0);
+        add ("Masterização Suave (sem AGC)", "Compressão paralela suave de 5 bandas, com mistura 65% processado / 35% seco; sem AGC e sem controle de loudness.", [&] (KV& k)
+            { S (k, "agc_on", 0); S (k, "mb_par", 1); S (k, "mb_pmix", 0.35f); all5 (k, "mb_rat", 2.0f); S (k, "mb_knee", 12); S (k, "mb_c54", 6); S (k, "ld_on", 0); S (k, "bs_on", 0);
               S (k, "in_db", 3); S (k, "lim_ceil", -0.3f); S (k, "hpf_on", 0); S (k, "phase_rot", 0); S (k, "less_more", 4); });
-        add ("Masterização Punch (sem AGC)", "Compressão paralela firme com ataques mais lentos: preserva o transiente e aumenta o volume.", [&] (KV& k)
-            { S (k, "agc_on", 0); S (k, "mb_par", 1); all5 (k, "mb_rat", 3.5f); all5 (k, "mb_atk", 25); S (k, "mb_knee", 8); S (k, "mb_c54", 5); S (k, "ld_on", 0); S (k, "bs_on", 0);
+        add ("Masterização Punch (sem AGC)", "Compressão paralela firme de 5 bandas, com mistura 55% processado / 45% seco e ataques mais lentos para preservar transientes; sem AGC e sem controle de loudness.", [&] (KV& k)
+            { S (k, "agc_on", 0); S (k, "mb_par", 1); S (k, "mb_pmix", 0.45f); all5 (k, "mb_rat", 3.5f); all5 (k, "mb_atk", 25); S (k, "mb_knee", 8); S (k, "mb_c54", 5); S (k, "ld_on", 0); S (k, "bs_on", 0);
               S (k, "in_db", 5); S (k, "lim_ceil", -0.3f); S (k, "hpf_on", 0); S (k, "phase_rot", 0); S (k, "less_more", 6); });
 
         // --- streaming / PreCode / normas ---
