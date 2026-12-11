@@ -26,6 +26,14 @@ jobs:
       - name: Executar testes automatizados DSP
         run: ctest --test-dir build-vst3 -C Release --output-on-failure
 
+      - name: Publicar relatório individual dos presets
+        uses: actions/upload-artifact@v4
+        with:
+          name: MGA-Processador-Preset-Audit-VST3
+          path: build-vst3/preset-audit.csv
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Baixar pluginval
         shell: pwsh
         run: |
@@ -76,6 +84,14 @@ jobs:
 
       - name: Executar testes automatizados DSP
         run: ctest --test-dir build-vst2 -C Release --output-on-failure
+
+      - name: Publicar relatório individual dos presets
+        uses: actions/upload-artifact@v4
+        with:
+          name: MGA-Processador-Preset-Audit-VST2
+          path: build-vst2/preset-audit.csv
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Verificar identificacao VST2 pelo host de teste
         run: ctest --test-dir build-vst2 -C Release -R MGA_Processador_VST2_HostIdentity --output-on-failure
