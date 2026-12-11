@@ -23,7 +23,7 @@ struct Metrics
     int index = 0;
     std::string name, family, signal;
     double inputRms = 0, outputRms = 0, gainDb = 0;
-    double inputPeak = 0, outputPeak = 0, crestDb = 0, correlation = 0, thd = 0;
+    double inputPeak = 0, outputPeak = 0, crestDb = 0, correlation = 0, thd = 0, frequencyHz = 0, phaseDeg = 0;
     double familyDeltaDb = 0, deltaVsDefaultDb = 0;
 };
 
@@ -68,6 +68,11 @@ double signalAt (const std::string& kind, int i, int channel)
     const double pan = channel == 0 ? 1.0 : 0.91;
     if (kind == "tone997")
         return 0.12 * std::sin (2.0 * kPi * 997.0 * t);
+    if (kind.rfind ("sweep_", 0) == 0)
+    {
+        const double hz = std::stod (kind.substr (6));
+        return 0.12 * std::sin (2.0 * kPi * hz * t);
+    }
     if (kind == "music_mix")
     {
         const double env = 0.72 + 0.18 * std::sin (2.0 * kPi * 0.37 * t);
@@ -110,6 +115,21 @@ double peakOf (const std::vector<float>& x, int start)
     double peak = 0.0;
     for (int i = start; i < kSamples; ++i) peak = std::max (peak, std::fabs (static_cast<double> (x[static_cast<size_t> (i)])));
     return peak;
+}
+
+double phaseOf (const std::vector<float>& x, int start, int delay, double hz)
+{
+    double si = 0.0, co = 0.0;
+    int count = 0;
+    for (int i = start; i < kSamples; ++i)
+    {
+        const int source = i - delay;
+        if (source < 0) continue;
+        const double a = 2.0 * kPi * hz * source / kFs;
+        const double v = x[static_cast<size_t> (i)];
+        si += v * std::sin (a); co += v * std::cos (a); ++count;
+    }
+    return std::atan2 (co, si);
 }
 
 double toneThd (const std::vector<float>& x, int start, double hz)
@@ -167,6 +187,26 @@ Metrics runOne (int index, const Preset& preset, const std::string& signal)
     m.outputPeak = std::max (peakOf (left, start), peakOf (right, start));
     m.crestDb = 20.0 * std::log10 (std::max (m.outputPeak / std::max (m.outputRms, 1.0e-12), 1.0e-12));
     m.correlation = cross / std::sqrt (std::max (inPower * outPower, 1.0e-24));
+    if (signal == "tone997" || signal.rfind ("sweep_", 0) == 0)
+    {
+        m.frequencyHz = signal == "tone997" ? 997.0 : std::stod (signal.substr (6));
+        const int delay = engine.latency();
+        double inSin = 0.0, inCos = 0.0, outSin = 0.0, outCos = 0.0;
+        int count = 0;
+        for (int i = start; i < kSamples; ++i)
+        {
+            const int source = i - delay;
+            if (source < 0) continue;
+            const double a = 2.0 * kPi * m.frequencyHz * source / kFs;
+            const double x = in[static_cast<size_t> (source)], y = left[static_cast<size_t> (i)];
+            inSin += x * std::sin (a); inCos += x * std::cos (a);
+            outSin += y * std::sin (a); outCos += y * std::cos (a); ++count;
+        }
+        const double inAmp = 2.0 * std::hypot (inSin, inCos) / std::max (count, 1);
+        const double outAmp = 2.0 * std::hypot (outSin, outCos) / std::max (count, 1);
+        m.gainDb = 20.0 * std::log10 (std::max (outAmp, 1.0e-12) / std::max (inAmp, 1.0e-12));
+        m.phaseDeg = std::remainder (std::atan2 (outCos, outSin) - std::atan2 (inCos, inSin), 2.0 * kPi) * 180.0 / kPi;
+    }
     if (signal == "tone997") m.thd = toneThd (left, start, 997.0);
     require (m.outputPeak < 1.25, preset.name + "_" + signal + "_peak_sanity", m.outputPeak);
     return m;
@@ -212,7 +252,7 @@ void writeAudit()
 {
     const auto& ps = presets();
     require (ps.size() == 63, "expected_63_presets", static_cast<double> (ps.size()));
-    const std::vector<std::string> signals { "tone997", "music_mix", "speech_like", "transients" };
+    const std::vector<std::string> signals { "tone997", "sweep_40", "sweep_100", "sweep_250", "sweep_1000", "sweep_5000", "sweep_12000", "music_mix", "speech_like", "transients" };
     std::vector<Metrics> all;
     all.reserve (ps.size() * signals.size());
     for (size_t i = 0; i < ps.size(); ++i)
@@ -238,18 +278,18 @@ void writeAudit()
 
     std::ofstream csv ("preset-audit.csv", std::ios::binary);
     require (csv.good(), "open_preset_audit_csv");
-    csv << "preset_index,preset_name,family,signal,input_rms,output_rms,gain_db,input_peak,output_peak,crest_db,correlation,tone_thd_percent,delta_vs_default_db,delta_vs_family_median_db\n";
+    csv << "preset_index,preset_name,family,signal,frequency_hz,input_rms,output_rms,gain_db,phase_deg,input_peak,output_peak,crest_db,correlation,tone_thd_percent,delta_vs_default_db,delta_vs_family_median_db\n";
     csv << std::setprecision (10);
     for (const auto& m : all)
         csv << (m.index + 1) << "," << m.name << "," << m.family << "," << m.signal << ","
-            << m.inputRms << "," << m.outputRms << "," << m.gainDb << ","
+            << m.frequencyHz << "," << m.inputRms << "," << m.outputRms << "," << m.gainDb << "," << m.phaseDeg << ","
             << m.inputPeak << "," << m.outputPeak << "," << m.crestDb << ","
             << m.correlation << "," << (m.thd * 100.0) << "," << m.deltaVsDefaultDb << "," << m.familyDeltaDb << "\n";
     require (csv.good(), "write_preset_audit_csv");
 
     std::cout << "PRESETS," << ps.size() << "\n";
     std::cout << "RENDERED_CASES," << all.size() << "\n";
-    std::cout << "SIGNALS,tone997;music_mix;speech_like;transients\n";
+    std::cout << "SIGNALS,tone997;sweep_40;sweep_100;sweep_250;sweep_1000;sweep_5000;sweep_12000;music_mix;speech_like;transients\n";
     std::cout << "REPORT,preset-audit.csv\n";
     std::cout << "RESULT,PASS\n";
 }
