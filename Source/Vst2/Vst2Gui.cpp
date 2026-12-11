@@ -1,4 +1,5 @@
 #include "Vst2Gui.h"
+#include "../MgaEncoderLogo.h"
 
 #if defined (_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -9,6 +10,9 @@
 #endif
 #include <windows.h>
 #include <windowsx.h>
+#include <gdiplus.h>
+#include <objidl.h>
+#include <wincrypt.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -48,6 +52,41 @@ struct GdiCanvas : opx::Canvas
     { const unsigned long long k = ((unsigned long long) c << 8) | (unsigned) t; auto it = pens.find (k); if (it != pens.end()) return it->second;
       HPEN p = CreatePen (PS_SOLID, t, rgb (c)); pens[k] = p; return p; }
 
+    void drawMGAEncoderLogo (int x, int y, int w, int h) override
+    {
+        struct LogoCache
+        {
+            ULONG_PTR token = 0;
+            IStream* stream = nullptr;
+            std::unique_ptr<Gdiplus::Bitmap> bitmap;
+            LogoCache()
+            {
+                Gdiplus::GdiplusStartupInput input;
+                if (Gdiplus::GdiplusStartup (&token, &input, nullptr) != Gdiplus::Ok) return;
+                DWORD bytesNeeded = 0;
+                if (! CryptStringToBinaryA (mga_logo::pngBase64, 0, CRYPT_STRING_BASE64, nullptr, &bytesNeeded, nullptr, nullptr)) return;
+                std::vector<BYTE> bytes (bytesNeeded);
+                if (! CryptStringToBinaryA (mga_logo::pngBase64, 0, CRYPT_STRING_BASE64, bytes.data(), &bytesNeeded, nullptr, nullptr)) return;
+                HGLOBAL memory = GlobalAlloc (GMEM_MOVEABLE, bytesNeeded);
+                if (! memory) return;
+                void* destination = GlobalLock (memory);
+                if (! destination) { GlobalFree (memory); return; }
+                memcpy (destination, bytes.data(), bytesNeeded);
+                GlobalUnlock (memory);
+                if (CreateStreamOnHGlobal (memory, TRUE, &stream) != S_OK) { GlobalFree (memory); return; }
+                bitmap.reset (Gdiplus::Bitmap::FromStream (stream, FALSE));
+                if (bitmap && bitmap->GetLastStatus() != Gdiplus::Ok) bitmap.reset();
+            }
+            ~LogoCache()
+            {
+                bitmap.reset();
+                if (stream) stream->Release();
+                if (token) Gdiplus::GdiplusShutdown (token);
+            }
+        };
+        static LogoCache logo;
+        if (logo.bitmap && dc) { Gdiplus::Graphics graphics (dc); graphics.DrawImage (logo.bitmap.get(), x, y, w, h); }
+    }
     void fillRect (int x, int y, int w, int h, opx::Color c) override { if (w <= 0 || h <= 0) return; RECT r { x, y, x + w, y + h }; FillRect (dc, &r, brush (c)); }
     void frameRect (int x, int y, int w, int h, opx::Color c) override { if (w <= 0 || h <= 0) return; RECT r { x, y, x + w, y + h }; FrameRect (dc, &r, brush (c)); }
     void line (int x1, int y1, int x2, int y2, opx::Color c, int t) override { SelectObject (dc, pen (c, t)); MoveToEx (dc, x1, y1, nullptr); LineTo (dc, x2, y2); }
