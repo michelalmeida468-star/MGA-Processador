@@ -154,6 +154,27 @@ int main()
         maxMb = std::max (maxMb, std::max (std::fabs (a), std::fabs (b)));
     }
     std::cout << "multiband_peak," << linToDb (maxMb) << ",dBFS\n";
+    // O limitador HF deve ser estéreo-linkado e invariável à troca dos canais.
+    Params hp = p;
+    hp.mbGate = -90.0f;
+    hp.hfLimDb = -6.0f;
+    for (int k = 0; k < 5; ++k) { hp.mbThr[k] = 10.0f; hp.mbRat[k] = 1.0f; }
+    MultiBand hfA, hfB;
+    hfA.update (hp, 48000.0, 1.0f);
+    hfB.update (hp, 48000.0, 1.0f);
+    float swapError = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        const float phase = 2.0f * (float) opx::kPi * 12000.0f * (float) i / 48000.0f;
+        float aL = 2.0f * std::sin (phase), aR = 0.10f * std::sin (phase + 0.37f);
+        float bL = aR, bR = aL;
+        hfA.process (aL, aR, hp, false, dbToLin (-1.0f));
+        hfB.process (bL, bR, hp, false, dbToLin (-1.0f));
+        swapError = std::max (swapError, std::max (std::fabs (aL - bR), std::fabs (aR - bL)));
+    }
+    check (swapError < 1.0e-5f, "hf_limiter_stereo_channel_swap_invariance");
+    std::cout << "hf_limiter_channel_swap_error," << swapError << ",linear\\n";
+
     std::cout << "RESULT,PASS,\n";
     return 0;
 }
