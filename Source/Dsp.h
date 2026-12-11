@@ -481,9 +481,11 @@ struct Limiter   // limitador look-ahead (2 ms) com deteccao de true-peak (sobre
         const float pk = std::max (peakOf (0, l, useTp), peakOf (1, r, useTp));
         const float cd = useTp ? ceil * 0.977f : ceil;   // margem de 0,2 dB para o erro do estimador de true-peak
         rh[(size_t) rp] = pk > cd ? cd / pk : 1.0f; if (++rp >= N) rp = 0;
-        float m = 1.0f; for (float v : rh) m = std::min (m, v);
-        msum += m - mh[(size_t) mp]; mh[(size_t) mp] = m; if (++mp >= N) mp = 0;
-        const float g = (float) (msum / N);
+        // Use o menor ganho requerido na janela look-ahead. A media dos minimos
+        // (implementacao anterior) podia ficar acima do ganho necessario para um
+        // pico recente e, portanto, deixar passar overshoot antes do soft clipper.
+        float g = 1.0f;
+        for (float v : rh) g = std::min (g, v);
         const float depth = -linToDb (env);
         env = g < env ? g : g + (env - g) * coefMs (relMs * (1.0f + depth / 6.0f), fs);
         envLo = g < envLo ? g : g + (envLo - g) * coefMs (relMs * 3.0f * (1.0f + depth / 6.0f), fs);

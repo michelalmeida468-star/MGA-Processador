@@ -47,7 +47,7 @@ No Windows, a DLL é gerada em `build-vst2/vst2/`.
 
 ## Testes e integração contínua
 
-A suíte `MGA_Processador_DSP_Smoke` verifica os 63 presets, os limites dos parâmetros e o processamento em 44,1, 48 e 96 kHz, com diferentes tamanhos de bloco. O workflow do GitHub Actions compila o VST3 x64 no Windows, executa CTest e tenta validar o plugin com `pluginval` em strictness 5. O status real de cada execução deve ser consultado na aba **Actions**; a existência do workflow não significa que a validação já passou.
+A suíte `MGA_Processador_DSP_Smoke` verifica os presets, limites de parâmetros e diferentes taxas/tamanhos de bloco. A suíte `MGA_Processador_DSP_Quality` mede curvas do compressor, estabilidade do AGC e multibanda, convergência das janelas do medidor K-weighted e pico de saída do limitador em 44,1/48/96 kHz, com true-peak ligado e desligado. Os resultados quantitativos são emitidos em CSV no log do CTest para comparação entre commits. Esses testes são regressões determinísticas, não certificação EBU R128/ITU-R BS.1770 nem medição laboratorial de true-peak. O workflow do GitHub Actions compila o VST3 x64 no Windows, executa CTest e tenta validar o plugin com `pluginval` em strictness 5. O status real de cada execução deve ser consultado na aba **Actions**; a existência do workflow não significa que a validação já passou.
 
 ## Estrutura
 
