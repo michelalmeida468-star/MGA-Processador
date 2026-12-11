@@ -174,23 +174,26 @@ Metrics runOne (int index, const Preset& preset, const std::string& signal)
 
 void parallelBlendTest()
 {
-    Params p;
-    p.mbGate = -90.0f; p.mbExp = -100.0f; p.mbParallel = true;
-    p.mbDrive = 0.0f;
-    for (int k = 0; k < 5; ++k) { p.mbThr[k] = -34.0f; p.mbRat[k] = 4.0f; p.mbAtk[k] = 5.0f; p.mbRel[k] = 120.0f; }
+    Params wetParams, dryParams, blendParams;
+    for (Params* p : { &wetParams, &dryParams, &blendParams })
+    {
+        p->mbGate = -90.0f; p->mbExp = -100.0f; p->mbParallel = true; p->mbDrive = 0.0f;
+        for (int k = 0; k < 5; ++k) { p->mbThr[k] = -34.0f; p->mbRat[k] = 4.0f; p->mbAtk[k] = 5.0f; p->mbRel[k] = 120.0f; }
+    }
+    wetParams.mbPmix = 0.0f; dryParams.mbPmix = 1.0f; blendParams.mbPmix = 0.35f;
     MultiBand wet, dry, blend;
-    p.mbPmix = 0.0f; wet.update (p, kFs, 1.0f);
-    p.mbPmix = 1.0f; dry.update (p, kFs, 1.0f);
-    p.mbPmix = 0.35f; blend.update (p, kFs, 1.0f);
+    wet.update (wetParams, kFs, 1.0f);
+    dry.update (dryParams, kFs, 1.0f);
+    blend.update (blendParams, kFs, 1.0f);
     double maxBlendError = 0.0, maxDryError = 0.0;
     for (int i = 0; i < static_cast<int> (kFs); ++i)
     {
         const float x = static_cast<float> (0.28 * std::sin (2.0 * kPi * 110.0 * i / kFs) +
                                             0.12 * std::sin (2.0 * kPi * 997.0 * i / kFs));
         float wl=x, wr=x, dl=x, dr=x, bl=x, br=x;
-        wet.process (wl, wr, p, false, dbToLin (-1.0f));
-        dry.process (dl, dr, p, false, dbToLin (-1.0f));
-        blend.process (bl, br, p, false, dbToLin (-1.0f));
+        wet.process (wl, wr, wetParams, false, dbToLin (-1.0f));
+        dry.process (dl, dr, dryParams, false, dbToLin (-1.0f));
+        blend.process (bl, br, blendParams, false, dbToLin (-1.0f));
         maxDryError = std::max (maxDryError, std::fabs (static_cast<double> (dl - x)));
         maxBlendError = std::max (maxBlendError, std::fabs (static_cast<double> (bl - (0.65f * wl + 0.35f * x))));
     }
